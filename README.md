@@ -52,7 +52,7 @@ See the [build guide](docs/Build.md). This build was made on CachyOS with:
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DYUZU_TESTS=OFF -DBUILD_TESTING=OFF -DYUZU_USE_BUNDLED_OPENSSL=ON
 ninja -C build
 ```
-
+## Original README (If you want to download a release from our code, please get it from [the releases](../../releases)
 The original Eden README follows.
 
 ---
