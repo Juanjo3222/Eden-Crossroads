@@ -5,19 +5,32 @@
 # SPDX-FileCopyrightText: 2018 yuzu Emulator Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 -->
-# Eden PanDON'T: the things Pando can't do (yet)
+# Eden PanDON'T: the builds Pando won't give you (yet)
+
+> What the original creators don't do, we do. Politely.
 
 Unofficial Linux and Android builds of [eden-nx](https://github.com/denebblue/eden-nx), a fork of the Eden emulator
 with online support. Based on tag `v1.4.8`, with three small compile fixes so it builds on Linux.
+Three. Just putting that number out there.
 
 It is not affiliated with or endorsed by the Eden, eden-nx or Pando teams. Please report problems
-with this Linux build here, not to them.
+with this Linux build here, not to them. We actually expect to read them.
+
+## Why this exists
+
+- **Linux:** some people were waiting for it. We decided to stop waiting.
+- **Android:** an early preview, published with its limitations written down. Transparency is free.
+
+## Download
+
+Get **this** build from [our releases](../../releases). The links further down belong to the original Eden project.
 
 ## Android (preview)
 
 There is an early Android build with a basic online client: browser sign-in, the account card,
 NPLN patch preparation and BCAT download. Friends, presence and notifications are not ported.
 It has only been tried in Waydroid, where games do not start. See the pre-release notes.
+We would rather tell you now than let you find out.
 
 ```sh
 cd src/android && ./gradlew assembleMainlineRelease
@@ -28,7 +41,7 @@ cd src/android && ./gradlew assembleMainlineRelease
 - [Eden](https://git.eden-emu.dev/eden-emu/eden) and its contributors: the emulator itself
 - [yuzu](https://yuzu-mirror.github.io/) and Sudachi: the projects Eden derives from
 - [eden-nx](https://github.com/denebblue/eden-nx) (denebblue, alyeri and contributors): the online support this build is based on
-- [Pando](https://pandoproject.net): the online services this build connects to
+- [Pando](https://pandoproject.net): the online services this build connects to (thank you, sincerely)
 - [Anylinux-AppImages](https://github.com/pkgforge-dev/Anylinux-AppImages) (pkgforge-dev): AppImage packaging
 
 ## Building on Linux
@@ -59,7 +72,6 @@ It's written in C++ with portability in mind, with builds for Windows, Linux, ma
 </h4>
 
 <p align="center">
-    </a>
     <a href="https://discord.gg/HstXbPch7X">
         <img src="https://img.shields.io/discord/1367654015269339267?color=5865F2&label=Eden&logo=discord&logoColor=white"
             alt="Discord">
