@@ -1159,4 +1159,15 @@
     <string name="add_folders">Añadir carpeta</string>
     <string name="percent">%1$d%%</string>
 
+    <string name="online_account">Cuenta online</string>
+    <string name="online_account_description">Inicia sesión para jugar online</string>
+    <string name="online_signed_out">No has iniciado sesión. Se abrirá el navegador; vuelve aquí cuando termine.</string>
+    <string name="online_signed_in_as">Sesión iniciada como %1$s</string>
+    <string name="online_sign_in">Iniciar sesión</string>
+    <string name="online_create_account">Crear cuenta</string>
+    <string name="online_sign_out">Cerrar sesión</string>
+    <string name="online_sign_in_pending">Ya hay un inicio de sesión esperando al navegador.</string>
+    <string name="online_sign_in_ok">Sesión iniciada. El online está activado.</string>
+    <string name="online_no_browser">No se encontró ningún navegador.</string>
+    <string name="online_enabled">Online activado</string>
 </resources>

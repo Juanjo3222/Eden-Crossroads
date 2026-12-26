@@ -3,6 +3,7 @@
 
 package org.yuzu.yuzu_emu.model
 
+import android.graphics.Bitmap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -14,5 +15,9 @@ data class HomeSetting(
     val isEnabled: () -> Boolean = { true },
     val disabledTitleId: Int = 0,
     val disabledMessageId: Int = 0,
-    val details: StateFlow<String> = MutableStateFlow("")
+    val details: StateFlow<String> = MutableStateFlow(""),
+    // Replace the title and icon when they hold something.
+    val liveTitle: StateFlow<String>? = null,
+    val liveDescriptionId: Int = 0,
+    val picture: StateFlow<Bitmap?>? = null
 )

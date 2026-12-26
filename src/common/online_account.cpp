@@ -114,6 +114,16 @@ void ClearLocked() {
 
 } // Anonymous namespace
 
+void Reload() {
+    std::lock_guard lock{g_mutex};
+    g_loaded = false;
+    g_pid = 0;
+    g_username.clear();
+    g_friend_code.clear();
+    g_token.clear();
+    ++g_generation;
+}
+
 bool IsLinked() {
     std::lock_guard lock{g_mutex};
     EnsureLoaded();

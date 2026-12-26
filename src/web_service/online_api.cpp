@@ -35,6 +35,9 @@
 #include "common/logging.h"
 #include "common/online_account.h"
 #include "common/string_util.h"
+#ifdef __ANDROID__
+#include "web_service/android_ca_bundle.h"
+#endif
 #include "web_service/online_api.h"
 #include "web_service/online_activity.h"
 #include "web_service/online_app_field.h"
@@ -247,7 +250,11 @@ bool IsLoopback(const std::string& host) {
 // paths point into the build tree. On Linux, point at the distro bundle; on Windows/macOS httplib
 // loads the native store.
 void ApplyCaCertPath(httplib::Client& client) {
-#ifdef __linux__
+#ifdef __ANDROID__
+    if (const auto& bundle = WebService::AndroidCaBundle(); !bundle.empty()) {
+        client.set_ca_cert_path(bundle);
+    }
+#elif defined(__linux__)
     static constexpr std::array<const char*, 4> candidates{
         "/etc/ssl/certs/ca-certificates.crt", // Debian/Ubuntu/Arch
         "/etc/pki/tls/certs/ca-bundle.crt",   // Fedora/RHEL/CentOS

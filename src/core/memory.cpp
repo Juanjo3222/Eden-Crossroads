@@ -688,7 +688,7 @@ struct Memory::Impl {
             // past the per-core caches; flush directly with a thread-local scratch buffer.
             thread_local Common::ScratchBuffer<u32> service_scratch;
             gpu_device_memory->ApplyOpOnPointer(p, service_scratch, [&](DAddr address) {
-                system.GPU().OnCPURead(address, size);
+                static_cast<void>(system.GPU().OnCPURead(address, size));
             });
             return;
         }

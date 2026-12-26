@@ -6,6 +6,8 @@
 
 # Prevents crashing when using Wini
 -keep class org.ini4j.spi.IniParser
+-keep class * implements org.yuzu.yuzu_emu.utils.NativeOnline$UrlOpener { *; }
+-keep interface org.yuzu.yuzu_emu.utils.NativeOnline$UrlOpener { *; }
 -keep class org.ini4j.spi.IniBuilder
 -keep class org.ini4j.spi.IniFormatter
 

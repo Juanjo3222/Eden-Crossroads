@@ -42,6 +42,7 @@
 #include "common/detached_tasks.h"
 #include "common/dynamic_library.h"
 #include "common/fs/path_util.h"
+#include "common/online_account.h"
 #include "common/logging.h"
 #include "common/scm_rev.h"
 #include "common/scope_exit.h"
@@ -86,6 +87,7 @@
 #include "hid_core/hid_types.h"
 #include "input_common/drivers/virtual_amiibo.h"
 #include "jni/native.h"
+#include "jni/online_boot.h"
 #include "video_core/renderer_base.h"
 #include "video_core/renderer_vulkan/renderer_vulkan.h"
 #include "video_core/capture.h"
@@ -470,6 +472,7 @@ static Core::SystemResultStatus RunEmulation(const std::string& filepath,
         EmulationSession::GetInstance().ShutdownEmulation();
     };
 
+    OnlineBeforeBoot(EmulationSession::GetInstance().System(), filepath, program_index);
     jconst result = EmulationSession::GetInstance().InitializeEmulation(filepath, program_index,
                                                                         frontend_initiated);
     if (result != Core::SystemResultStatus::Success) {
@@ -477,6 +480,8 @@ static Core::SystemResultStatus RunEmulation(const std::string& filepath,
     }
 
     EmulationSession::GetInstance().RunEmulation();
+
+    OnlineAfterShutdown();
 
     return Core::SystemResultStatus::Success;
 }
@@ -698,6 +703,8 @@ void Java_org_yuzu_yuzu_1emu_NativeLibrary_surfaceDestroyed(JNIEnv* env, jobject
 void Java_org_yuzu_yuzu_1emu_NativeLibrary_setAppDirectory(JNIEnv* env, jobject instance,
                                                            [[maybe_unused]] jstring j_directory) {
     Common::FS::SetAppDirectory(Common::Android::GetJString(env, j_directory));
+    // The emulator core is built when the library loads and may already have looked.
+    Common::OnlineAccount::Reload();
 }
 
 int Java_org_yuzu_yuzu_1emu_NativeLibrary_installFileToNand(JNIEnv* env, jobject instance,
@@ -790,6 +797,7 @@ jboolean JNICALL Java_org_yuzu_yuzu_1emu_utils_GpuDriverHelper_supportsCustomDri
 
 jobjectArray Java_org_yuzu_yuzu_1emu_utils_GpuDriverHelper_getSystemDriverInfo(
     JNIEnv* env, jobject j_obj, jobject j_surf, jstring j_hook_lib_dir) {
+    try {
 #ifdef ARCHITECTURE_arm64
     const char* file_redirect_dir_{};
     int featureFlags{};
@@ -822,9 +830,15 @@ jobjectArray Java_org_yuzu_yuzu_1emu_utils_GpuDriverHelper_getSystemDriverInfo(
     jobjectArray j_driver_info = env->NewObjectArray(2, Common::Android::GetStringClass(), Common::Android::ToJString(env, version_string));
     env->SetObjectArrayElement(j_driver_info, 1, Common::Android::ToJString(env, driver_name));
     return j_driver_info;
+    } catch (const std::exception& e) {
+        // Vulkan can fail on some devices and containers; the menus must still open.
+        LOG_ERROR(Frontend, "Could not query the GPU: {}", e.what());
+        return nullptr;
+    }
 }
 
 jstring Java_org_yuzu_yuzu_1emu_utils_GpuDriverHelper_getGpuModel(JNIEnv *env, jobject j_obj, jobject j_surf, jstring j_hook_lib_dir) {
+    try {
 #ifdef ARCHITECTURE_arm64
     const char* file_redirect_dir_{};
     int featureFlags{};
@@ -852,6 +866,11 @@ jstring Java_org_yuzu_yuzu_1emu_utils_GpuDriverHelper_getGpuModel(JNIEnv *env, j
 #else
     return Common::Android::ToJString(env, "no-info");
 #endif
+    } catch (const std::exception& e) {
+        // Vulkan can fail on some devices and containers; the menus must still open.
+        LOG_ERROR(Frontend, "Could not query the GPU: {}", e.what());
+        return Common::Android::ToJString(env, "Unknown");
+    }
 }
 
 jboolean Java_org_yuzu_yuzu_1emu_NativeLibrary_reloadKeys(JNIEnv* env, jclass clazz) {
@@ -1156,12 +1175,18 @@ jstring Java_org_yuzu_yuzu_1emu_NativeLibrary_getVulkanApiVersion(JNIEnv* env, j
 }
 
 jstring Java_org_yuzu_yuzu_1emu_NativeLibrary_getGpuModel(JNIEnv* env, jobject jobj) {
+    try {
     const auto props = GetVulkanDeviceProperties();
     if (props.deviceID == 0) {
         return Common::Android::ToJString(env, "Unknown");
     }
 
     return Common::Android::ToJString(env, props.deviceName);
+    } catch (const std::exception& e) {
+        // Vulkan can fail on some devices and containers; the menus must still open.
+        LOG_ERROR(Frontend, "Could not query the GPU: {}", e.what());
+        return Common::Android::ToJString(env, "Unknown");
+    }
 }
 
 void Java_org_yuzu_yuzu_1emu_NativeLibrary_applySettings(JNIEnv* env, jobject jobj) {

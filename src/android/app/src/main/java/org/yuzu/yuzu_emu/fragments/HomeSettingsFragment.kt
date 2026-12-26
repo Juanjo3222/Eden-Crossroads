@@ -33,6 +33,7 @@ import org.yuzu.yuzu_emu.R
 import org.yuzu.yuzu_emu.YuzuApplication
 import org.yuzu.yuzu_emu.adapters.HomeSettingAdapter
 import org.yuzu.yuzu_emu.databinding.FragmentHomeSettingsBinding
+import org.yuzu.yuzu_emu.dialogs.OnlineDialog
 import org.yuzu.yuzu_emu.features.DocumentProvider
 import org.yuzu.yuzu_emu.features.fetcher.SpacingItemDecoration
 import org.yuzu.yuzu_emu.features.settings.model.Settings
@@ -44,6 +45,7 @@ import org.yuzu.yuzu_emu.ui.main.MainActivity
 import org.yuzu.yuzu_emu.utils.FileUtil
 import org.yuzu.yuzu_emu.utils.GpuDriverHelper
 import org.yuzu.yuzu_emu.utils.Log
+import org.yuzu.yuzu_emu.utils.OnlineProfile
 import org.yuzu.yuzu_emu.utils.ViewUtils.updateMargins
 
 class HomeSettingsFragment : Fragment() {
@@ -78,7 +80,20 @@ class HomeSettingsFragment : Fragment() {
         }
         binding.toolbarHomeSettings.title = getString(R.string.preferences_settings)
 
+        OnlineProfile.refresh()
+
         val optionsList: MutableList<HomeSetting> = mutableListOf<HomeSetting>().apply {
+            add(
+                HomeSetting(
+                    R.string.online_account,
+                    R.string.online_account_description,
+                    R.drawable.ic_account_circle,
+                    { OnlineDialog.show(requireActivity()) },
+                    liveTitle = OnlineProfile.name,
+                    liveDescriptionId = R.string.online_enabled,
+                    picture = OnlineProfile.picture
+                )
+            )
             add(
                 HomeSetting(
                     R.string.advanced_settings,

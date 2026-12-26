@@ -17,6 +17,9 @@
 #include "common/fs/path_util.h"
 #include "common/logging.h"
 #include "common/npln_version_policy.h"
+#ifdef __ANDROID__
+#include "web_service/android_ca_bundle.h"
+#endif
 #include "web_service/online_api.h"
 #include "web_service/npln_catalog_transport.h"
 #include "web_service/npln_patch_catalog.h"
@@ -190,7 +193,11 @@ void DownloadTitleIndex() {
         client.set_write_timeout(5);
         client.set_follow_location(false);
         client.enable_server_certificate_verification(true);
-#ifdef __linux__
+#ifdef __ANDROID__
+        if (const auto& bundle = AndroidCaBundle(); !bundle.empty()) {
+            client.set_ca_cert_path(bundle);
+        }
+#elif defined(__linux__)
         for (const char* path : {"/etc/ssl/certs/ca-certificates.crt",
                                  "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/cert.pem"}) {
             if (std::filesystem::exists(path)) {
@@ -271,7 +278,11 @@ void Download(std::uint64_t title_id, const std::string& build_id) {
         client.set_write_timeout(5);
         client.set_follow_location(false);
         client.enable_server_certificate_verification(true);
-#ifdef __linux__
+#ifdef __ANDROID__
+        if (const auto& bundle = AndroidCaBundle(); !bundle.empty()) {
+            client.set_ca_cert_path(bundle);
+        }
+#elif defined(__linux__)
         for (const char* path : {"/etc/ssl/certs/ca-certificates.crt",
                                  "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/cert.pem"}) {
             if (std::filesystem::exists(path)) {

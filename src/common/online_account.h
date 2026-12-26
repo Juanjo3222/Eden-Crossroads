@@ -15,6 +15,10 @@ namespace Common::OnlineAccount {
 // NEX login presents the account's persistent principal id. Stored as key=value, not JSON, so it
 // stays readable if a field is added later.
 
+// Read the account file again on the next query. For frontends that learn where their data lives
+// after something has already asked about the account.
+void Reload();
+
 bool IsLinked();
 u64 GetPid();
 std::string GetUsername();

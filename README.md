@@ -13,6 +13,16 @@ with online support. Based on tag `v1.4.8`, with three small compile fixes so it
 It is not affiliated with or endorsed by the Eden, eden-nx or Pando teams. Please report problems
 with this Linux build here, not to them.
 
+## Android (preview)
+
+There is an early Android build with a basic online client: browser sign-in, the account card,
+NPLN patch preparation and BCAT download. Friends, presence and notifications are not ported.
+It has only been tried in Waydroid, where games do not start. See the pre-release notes.
+
+```sh
+cd src/android && ./gradlew assembleMainlineRelease
+```
+
 ## Credits
 
 - [Eden](https://git.eden-emu.dev/eden-emu/eden) and its contributors: the emulator itself
