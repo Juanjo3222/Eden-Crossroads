@@ -5,7 +5,7 @@
 # SPDX-FileCopyrightText: 2018 yuzu Emulator Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 -->
-# Eden PanDON'T
+# Eden PanDON'T: the things Pando can't do (yet)
 
 Unofficial Linux and Android builds of [eden-nx](https://github.com/denebblue/eden-nx), a fork of the Eden emulator
 with online support. Based on tag `v1.4.8`, with three small compile fixes so it builds on Linux.
