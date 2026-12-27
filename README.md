@@ -9,28 +9,30 @@
 
 > What the original creators don't do, we do. Politely.
 
-Unofficial Linux and Android builds of [eden-nx](https://github.com/denebblue/eden-nx), a fork of the Eden emulator
+Unofficial Linux, Windows and Android builds of [eden-nx](https://github.com/denebblue/eden-nx), a fork of the Eden emulator
 with online support. Based on tag `v1.4.8`, with three small compile fixes so it builds on Linux.
 Three. Just putting that number out there.
 
-It is not affiliated with or endorsed by the Eden, eden-nx or Pando teams. Please report problems
-with this Linux build here, not to them. We actually expect to read them.
+It is not affiliated with or endorsed by the Eden, eden-nx or Pando teams. Report problems here. We actually read
+them. Please do not take them to those teams.
 
 ## Why this exists
 
-- **Linux:** some people were waiting for it. We decided to stop waiting.
-- **Android:** an early preview, published with its limitations written down. Transparency is free.
+- **Linux:** yes, Linux. It turns out it was possible.
+- **Android:** published with its limitations written down. Transparency is free.
+- **Windows:** built from this repository; not yet run on a Windows machine.
 
 ## Download
 
 Get **this** build from [our releases](../../releases). The links further down belong to the original Eden project.
 
-## Android (preview)
+## Android
 
-There is an early Android build with a basic online client: browser sign-in, the account card,
-NPLN patch preparation and BCAT download. Friends, presence and notifications are not ported.
-It has only been tried in Waydroid, where games do not start. See the pre-release notes.
-We would rather tell you now than let you find out.
+Mario Kart 8 reaches online play on a real phone. An actual one. A completed race is not yet confirmed.
+
+The Android build has a basic online client: browser sign-in, the account card,
+NPLN patch preparation and BCAT download. What's missing, in writing. You're welcome: friends, presence and notifications are not ported,
+and other games are untested on Android. See the release notes.
 
 ```sh
 cd src/android && ./gradlew assembleMainlineRelease
