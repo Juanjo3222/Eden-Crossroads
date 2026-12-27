@@ -92,7 +92,13 @@ bool PublishSeed(const fs::path& temporary, const fs::path& path) {
     return MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_WRITE_THROUGH) != 0;
 #else
     std::error_code error;
+#ifdef __ANDROID__
+    // Android's app storage (FUSE) refuses hard links. The app is a single process and
+    // LoadOrCreateSeed holds a mutex and has just seen no seed, so a rename cannot replace one.
+    fs::rename(temporary, path, error);
+#else
     fs::create_hard_link(temporary, path, error);
+#endif
     return !error;
 #endif
 }
