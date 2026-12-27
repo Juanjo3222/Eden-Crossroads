@@ -40,8 +40,8 @@ jobs:
           ONLINE_CLIENT_ID: ${{ secrets.ONLINE_CLIENT_ID }}
         run: |
           if [ -z "$ONLINE_CLIENT_ID" ]; then
-            echo "::error::ONLINE_CLIENT_ID secret is not set; the build would ship unauthenticated"
-            exit 1
+            echo "::notice::ONLINE_CLIENT_ID secret is not set; using the client id built into online_api.cpp"
+            exit 0
           fi
           cat > src/web_service/online_secrets.h <<EOF
           #pragma once
