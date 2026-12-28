@@ -7,9 +7,8 @@
 
 class QWidget;
 
-// Self-updater: checks this fork's GitHub releases, downloads the Windows package, and hands the
-// file swap to eden-nx-updater.exe, which restarts the emulator. User data (the portable "user"
-// folder or %APPDATA%) is never touched.
+// New-release notice: checks the Eden PanDON'T releases on GitHub and offers to open the
+// download page. It never downloads or replaces anything by itself.
 class OnlineUpdater : public QObject {
     Q_OBJECT
 
@@ -21,16 +20,9 @@ public:
     // Menu check: always reports the result.
     void CheckInteractive();
 
-    static const char* CurrentVersion();
-
-signals:
-    // Emitted when the helper has been started; the main window must close.
-    void QuitForUpdate();
-
 private:
     void Check(bool interactive);
-    void Offer(const QString& tag, const QString& notes, bool interactive);
-    void DownloadAndInstall(const QString& tag);
+    void Offer(const QString& tag, const QString& url, const QString& notes);
 
     QWidget* parent_widget;
     bool busy = false;

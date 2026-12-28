@@ -162,7 +162,6 @@ void MainWindow::OnlineInitialize() {
     Service::OLSC::OnlineIsland::RunPendingInBackground();
     online_toast = new OnlineToast(this);
     online_updater = new OnlineUpdater(this);
-    connect(online_updater, &OnlineUpdater::QuitForUpdate, this, [this] { close(); });
     online_updater->CheckInBackground();
 
     OnlineCheckFirewall();

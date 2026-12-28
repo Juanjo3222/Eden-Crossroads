@@ -80,7 +80,8 @@
 #include "frontend_common/config.h"
 #include "frontend_common/firmware_manager.h"
 #ifdef ENABLE_UPDATE_CHECKER
-#include "frontend_common/update_checker.h"
+#include "common/pandont_version.h"
+#include "web_service/github_releases.h"
 #endif
 #include "hid_core/frontend/emulated_controller.h"
 #include "hid_core/hid_core.h"
@@ -1727,17 +1728,15 @@ JNIEXPORT jboolean JNICALL Java_org_yuzu_yuzu_1emu_NativeLibrary_isNightlyBuild(
 JNIEXPORT jobject JNICALL Java_org_yuzu_yuzu_1emu_NativeLibrary_checkForUpdate(
         JNIEnv* env,
         jobject obj) {
-    std::optional<Common::Net::Release> release = UpdateChecker::GetUpdate();
-    if (!release) return nullptr;
+    std::string error;
+    const auto release = WebService::GitHubReleases::GetLatest(PanDont::RepoOwner,
+                                                               PanDont::RepoName, &error);
+    if (!release || !PanDont::IsNewer(release->tag)) return nullptr;
 
     const std::string tag = release->tag;
-    const std::string title = release->title;
+    const std::string title = release->tag;
     const std::string body = release->body;
     const std::string url = release->html_url;
-
-    // Android *should* only ever define a single asset.
-    // If not, something has gone wrong, but the Kotlin side can handle it.
-    const auto assets = release->GetPlatformAssets();
 
     jclass updateResultClass = env->FindClass("org/yuzu/yuzu_emu/NativeLibrary$UpdateResult");
     if (!updateResultClass) {
@@ -1757,7 +1756,6 @@ JNIEXPORT jobject JNICALL Java_org_yuzu_yuzu_1emu_NativeLibrary_checkForUpdate(
     jmethodID setTitle = env->GetMethodID(updateResultClass, "setTitle", "(Ljava/lang/String;)V");
     jmethodID setBody = env->GetMethodID(updateResultClass, "setBody", "(Ljava/lang/String;)V");
     jmethodID setUrl = env->GetMethodID(updateResultClass, "setUrl", "(Ljava/lang/String;)V");
-    jmethodID addAsset = env->GetMethodID(updateResultClass, "addAsset", "(Ljava/lang/String;)V");
 
     jobject updateResult = env->NewObject(updateResultClass, updateResultCtor);
 
@@ -1776,13 +1774,7 @@ JNIEXPORT jobject JNICALL Java_org_yuzu_yuzu_1emu_NativeLibrary_checkForUpdate(
     env->CallVoidMethod(updateResult, setBody, jbody);
     env->CallVoidMethod(updateResult, setUrl, jurl);
 
-    // TODO(crueter): Handling for multiple assets?
-    // Maybe another data class x(
-    for (const Common::Net::Asset &a : assets) {
-        const auto jaurl = env->NewStringUTF(a.path.c_str());
-        env->CallVoidMethod(updateResult, addAsset, jaurl);
-        env->DeleteLocalRef(jaurl);
-    }
+    // No assets on purpose: the dialog then opens the release page instead of installing.
 
     env->DeleteLocalRef(jtag);
     env->DeleteLocalRef(jtitle);

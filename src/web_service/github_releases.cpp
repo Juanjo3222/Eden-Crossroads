@@ -10,6 +10,9 @@
 #include <nlohmann/json.hpp>
 
 #include "common/logging.h"
+#ifdef __ANDROID__
+#include "web_service/android_ca_bundle.h"
+#endif
 
 namespace WebService::GitHubReleases {
 
@@ -45,6 +48,11 @@ std::optional<Release> GetRelease(const std::string& owner, const std::string& r
     api.set_connection_timeout(15);
     api.set_read_timeout(15);
     api.set_follow_location(true);
+#ifdef __ANDROID__
+    if (const auto& bundle = AndroidCaBundle(); !bundle.empty()) {
+        api.set_ca_cert_path(bundle);
+    }
+#endif
 
     const std::string path = "/repos/" + owner + "/" + repo + "/releases/" + release_path;
     const auto result = api.Get(path, httplib::Headers{{"User-Agent", BrowserUserAgent},
