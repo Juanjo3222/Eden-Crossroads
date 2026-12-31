@@ -12,7 +12,7 @@
 // Releases are tagged "vX.Y.Z-rN": bump Tag in the commit that gets released.
 namespace PanDont {
 
-inline constexpr const char* Tag = "v1.4.8-r2";
+inline constexpr const char* Tag = "v1.4.8-r3";
 inline constexpr const char* Repo = "Juanjo3222/Eden-Crossroads";
 inline constexpr const char* RepoOwner = "Juanjo3222";
 inline constexpr const char* RepoName = "Eden-Crossroads";

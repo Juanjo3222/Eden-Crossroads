@@ -25,10 +25,12 @@ to each other, but here we are.
 |---------|---------|----------------|
 | [Pando](https://pandoproject.net) | yes | Splatoon 3 online, Super Mario Maker 2 reaches Course World |
 | [OpenPak](https://openpak.org) | yes | Super Mario Maker 2 reaches Course World; Splatoon 3 connects, then asks for a new character |
-| [Rustendo](https://rustendo.network) | yes, in the browser | sign-in only, games do not connect yet |
-| [LinkSol](https://linksol.doughston.dev) | yes | sign-in only, games do not connect yet |
+| [Rustendo](https://rustendo.network) | yes, in the browser | Splatoon 3 connects and shows the current stages |
+| [LinkSol](https://linksol.doughston.dev) | yes | Splatoon 3 connects and shows the current stages |
 
 OpenPak, Rustendo and LinkSol are experimental. "Tried" means we saw it happen, not that a full match was played.
+Splatoon 3 uses a patch published by Pando on every network; Eden downloads it on its own. A LinkSol sign-in expires
+after a few hours: sign out and in again.
 We could have written "supported" and let you find out.
 
 LinkSol's server certificate is pinned as it was seen on December 31, 2026; its team has not confirmed it. Sign in there
