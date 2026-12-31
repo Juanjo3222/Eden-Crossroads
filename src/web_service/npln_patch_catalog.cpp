@@ -34,6 +34,12 @@
 namespace WebService::NplnPatchCatalog {
 namespace {
 
+// Pando publishes these patches, but every network needs them for its games to accept the
+// connection, so they are fetched whenever online is on.
+bool CatalogWanted() {
+    return Settings::values.online_network.GetValue() != Settings::OnlineNetwork::Off;
+}
+
 constexpr std::size_t MaxDocument = 1024 * 1024;
 constexpr auto RefreshInterval = std::chrono::minutes(15);
 
@@ -188,7 +194,7 @@ void DownloadTitleIndex() {
             state.last_index_attempt = std::chrono::steady_clock::now();
         }
         std::call_once(state.initialized, LoadCache);
-        if (!Settings::IsPandoSelected()) {
+        if (!CatalogWanted()) {
             return;
         }
         httplib::Client client(OnlineApi::BaseUrl());
@@ -276,7 +282,7 @@ void DownloadTitleIndex() {
 
 void Download(std::uint64_t title_id, const std::string& build_id) {
     try {
-        if (!Settings::IsPandoSelected()) {
+        if (!CatalogWanted()) {
             return;
         }
         httplib::Client client(OnlineApi::BaseUrl());
@@ -478,8 +484,8 @@ void PrepareForGame(std::uint64_t title_id, const std::string& build_id) {
                     now + std::chrono::seconds(interval - (wall_now - checked_at));
             }
         }
-        // Only Pando serves the catalog: another network must not use up the check interval.
-        if (Settings::IsPandoSelected() && now >= state.next_refresh[target]) {
+        // With online off nothing is fetched, and the check interval must not be used up.
+        if (CatalogWanted() && now >= state.next_refresh[target]) {
             state.next_refresh[target] = now + RefreshInterval;
             refresh = true;
         }
