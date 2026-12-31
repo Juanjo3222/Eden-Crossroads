@@ -32,6 +32,7 @@
 #include "common/stb.h"
 #include "common/string_util.h"
 #include "common/swap.h"
+#include "core/openpak/account.h"
 #include "core/constants.h"
 #include "core/core.h"
 #include "core/core_timing.h"
@@ -337,6 +338,13 @@ std::string BuildIdToken(const std::string& installed_version, u64 program_id,
 }
 
 std::vector<u8> GetIdTokenBytes(Core::System& system) {
+    // OpenPak signs its own tokens; never hand it the one built for Pando.
+    if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::OpenPak) {
+        const std::string token = OpenPak::Account::IdToken(GetIdTokenProgramId(system),
+                                                            GetInstalledTitleVersion(system));
+        return std::vector<u8>(token.begin(), token.end());
+    }
+
     static std::mutex mutex;
     static std::vector<u8> cached;
     static std::chrono::steady_clock::time_point expiry{};
@@ -1382,6 +1390,11 @@ private:
 
     void GetAccountId(HLERequestContext& ctx) {
         u64 account_id = AnnouncedAccountId();
+        if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::OpenPak) {
+            if (const u64 openpak_id = OpenPak::Account::AccountId(); openpak_id != 0) {
+                account_id = openpak_id;
+            }
+        }
         // The PID is accepted as a bare identity by the online service, so never log its value.
         LOG_DEBUG(Service_ACC, "[Online] Returning the linked account's Network ID");
 

@@ -81,6 +81,10 @@ bool IsRedirected(std::string_view host) {
            Resolve(host).kind == NetworkProfile::GuestNameKind::Redirect;
 }
 
+std::string ConsoleServer() {
+    return Server();
+}
+
 const std::string& CaPem() {
     // Written once by Run(), before the guest can ask.
     return ca_pem;

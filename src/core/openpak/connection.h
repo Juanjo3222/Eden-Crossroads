@@ -28,6 +28,9 @@ NetworkProfile::GuestName Resolve(std::string_view host);
 /// Whether `host` is one OpenPak answers, so its certificate is checked against the pinned CA.
 bool IsRedirected(std::string_view host);
 
+/// The console server's address; empty until Run() succeeds.
+std::string ConsoleServer();
+
 /// The pinned CA as loaded by Run(); empty before.
 const std::string& CaPem();
 

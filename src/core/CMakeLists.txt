@@ -1304,6 +1304,7 @@ target_sources(core PRIVATE hle/service/ssl/ssl_backend_openssl.cpp)
 
 # OpenPak: profile and CA, taken from OpenPak Harbor.
 target_sources(core PRIVATE
+    openpak/account.cpp
     openpak/connection.cpp
     openpak/network_ceiling.cpp
     openpak/network_profile.cpp

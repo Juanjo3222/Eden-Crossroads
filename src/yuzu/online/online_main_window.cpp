@@ -20,6 +20,8 @@
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
 #include <QFutureWatcher>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -56,6 +58,7 @@
 #include "core/hle/service/am/applet_manager.h"
 #include "core/hle/service/olsc/online_island.h"
 #include "core/loader/loader.h"
+#include "core/openpak/account.h"
 #include "frontend_common/play_time_manager.h"
 #include "qt_common/config/uisettings.h"
 #include "qt_common/qt_common.h"
@@ -292,7 +295,10 @@ void MainWindow::OnlineConnectMenu() {
     };
     add_network(tr("&Off"), Settings::OnlineNetwork::Off);
     add_network(tr("&Pando"), Settings::OnlineNetwork::Pando);
-    add_network(tr("Open&Pak (experimental, no sign-in yet)"), Settings::OnlineNetwork::OpenPak);
+    add_network(tr("Open&Pak (experimental)"), Settings::OnlineNetwork::OpenPak);
+    network_menu->addSeparator();
+    QAction* const openpak_sign_in = network_menu->addAction(tr("Sign In to OpenPak..."));
+    QAction* const openpak_sign_out = network_menu->addAction(tr("Sign Out of OpenPak"));
     online_action_redirection = online_menu->addAction(tr("&Enable Online Play"));
     online_action_redirection->setCheckable(true);
     online_action_redirection->setToolTip(
@@ -329,13 +335,18 @@ void MainWindow::OnlineConnectMenu() {
                                     : OnlineAccountDialog::kHomePage);
     });
 
-    const auto refresh_link_state = [this, network_group] {
+    const auto refresh_link_state = [this, network_group, openpak_sign_in, openpak_sign_out] {
         const bool linked = Common::OnlineAccount::IsLinked();
         const bool pando = Settings::IsPandoSelected();
         for (QAction* const action : network_group->actions()) {
             action->setChecked(action->data().toInt() ==
                                static_cast<int>(Settings::values.online_network.GetValue()));
         }
+        const bool openpak = Settings::values.online_network.GetValue() ==
+                             Settings::OnlineNetwork::OpenPak;
+        const bool openpak_signed_in = OpenPak::Account::SignedIn();
+        openpak_sign_in->setEnabled(openpak && !openpak_signed_in);
+        openpak_sign_out->setEnabled(openpak && openpak_signed_in);
         online_action_open_account->setEnabled(pando);
         online_action_redirection->setEnabled(pando);
         online_action_sign_in->setEnabled(pando && !linked);
@@ -366,6 +377,47 @@ void MainWindow::OnlineConnectMenu() {
                 statusBar()->showMessage(tr("Restart Eden for the network change to fully apply."),
                                          8000);
             });
+    connect(openpak_sign_in, &QAction::triggered, this, [this, refresh_link_state] {
+        QDialog dialog(this);
+        dialog.setWindowTitle(tr("Sign In to OpenPak"));
+        auto* const form = new QFormLayout(&dialog);
+        auto* const email = new QLineEdit(&dialog);
+        auto* const password = new QLineEdit(&dialog);
+        password->setEchoMode(QLineEdit::Password);
+        email->setMinimumWidth(280);
+        form->addRow(tr("Email"), email);
+        form->addRow(tr("Password"), password);
+        auto* const note = new QLabel(
+            tr("Create the account first at <a href=\"https://openpak.org\">openpak.org</a>."),
+            &dialog);
+        note->setOpenExternalLinks(true);
+        form->addRow(note);
+        auto* const buttons =
+            new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+        form->addRow(buttons);
+        connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+        if (dialog.exec() != QDialog::Accepted) {
+            return;
+        }
+        QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+        std::string secret = password->text().toStdString();
+        const std::string error =
+            OpenPak::Account::SignIn(email->text().trimmed().toStdString(), secret);
+        std::fill(secret.begin(), secret.end(), '\0');
+        password->clear();
+        QGuiApplication::restoreOverrideCursor();
+        if (error.empty()) {
+            QMessageBox::information(this, tr("OpenPak"), tr("Signed in."));
+        } else {
+            QMessageBox::warning(this, tr("OpenPak"), QString::fromStdString(error));
+        }
+        refresh_link_state();
+    });
+    connect(openpak_sign_out, &QAction::triggered, this, [refresh_link_state] {
+        OpenPak::Account::SignOut();
+        refresh_link_state();
+    });
     connect(online_action_open_account, &QAction::triggered, this,
             [this] { OnlineOpenAccountPage(OnlineAccountDialog::kHomePage); });
     connect(online_action_sign_in, &QAction::triggered, this,
