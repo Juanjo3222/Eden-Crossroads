@@ -56,6 +56,7 @@
 #include "core/internal_network/network.h"
 #include "core/loader/loader.h"
 #include "core/community/connection.h"
+#include "core/linksol/account.h"
 #include "core/openpak/connection.h"
 #include "core/memory.h"
 #include "core/memory/cheat_engine.h"
@@ -602,7 +603,16 @@ SystemResultStatus System::Load(Frontend::EmuWindow& emu_window, const std::stri
     } else if (Community::Connection::Selected()) {
         Community::Connection::Run();
     }
-    return impl->Load(*this, emu_window, filepath, params);
+    const auto status = impl->Load(*this, emu_window, filepath, params);
+    // The title is known now and the guest has not asked for its delivery data yet.
+    if (status == SystemResultStatus::Success &&
+        Settings::values.online_network.GetValue() == Settings::OnlineNetwork::LinkSol) {
+        const u64 title_id = GetApplicationProcessProgramID();
+        LinkSol::Account::SyncDeliveryCache(
+            title_id, Common::FS::GetEdenPath(Common::FS::EdenPath::NANDDir) /
+                          fmt::format("system/save/bcat-linksol/{:016X}", title_id));
+    }
+    return status;
 }
 
 bool System::IsPoweredOn() const {

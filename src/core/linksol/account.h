@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <string_view>
 
@@ -25,6 +26,13 @@ void SignOut();
 /// LinkSol's server, and the one certificate accepted from it.
 const char* ServerHost();
 const char* ServerCertificate();
+
+/// The address of LinkSol's second NAT check server.
+const char* NatHost();
+
+/// Downloads a game's delivery cache (stage schedules and the like) into `directory`, as
+/// `directory/<name>/<file>`. Blocking. Keeps what is there if LinkSol cannot be reached.
+void SyncDeliveryCache(std::uint64_t title_id, const std::filesystem::path& directory);
 
 /// The id_token from the sign-in; empty once it has expired, as only a new sign-in renews it.
 std::string IdToken();

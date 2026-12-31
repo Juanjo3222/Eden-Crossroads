@@ -3,6 +3,7 @@
 
 #include <fmt/ranges.h>
 #include "common/fs/path_util.h"
+#include "common/settings.h"
 #include "core/file_sys/bis_factory.h"
 #include "core/file_sys/registered_cache.h"
 #include "core/file_sys/vfs/vfs.h"
@@ -137,8 +138,12 @@ u64 BISFactory::GetFullNANDTotalSpace() const {
 }
 
 VirtualDir BISFactory::GetBCATDirectory(u64 title_id) const {
-    return GetOrCreateDirectoryRelative(nand_root,
-                                        fmt::format("/system/save/bcat/{:016X}", title_id));
+    // LinkSol's delivery data is kept apart, so it never mixes with another network's.
+    const bool linksol =
+        Settings::values.online_network.GetValue() == Settings::OnlineNetwork::LinkSol;
+    return GetOrCreateDirectoryRelative(
+        nand_root, fmt::format("/system/save/{}/{:016X}", linksol ? "bcat-linksol" : "bcat",
+                               title_id));
 }
 
 } // namespace FileSys

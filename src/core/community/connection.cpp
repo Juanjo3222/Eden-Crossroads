@@ -28,8 +28,9 @@ bool Selected() {
 bool Run() {
     Rustendo::Account::NetworkConfig fetched;
     if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::LinkSol) {
-        // No published settings: one server, and no second address for the NAT check.
-        fetched = {LinkSol::Account::ServerHost(), {}, LinkSol::Account::ServerCertificate()};
+        // No published settings: the addresses are built in.
+        fetched = {LinkSol::Account::ServerHost(), LinkSol::Account::NatHost(),
+                   LinkSol::Account::ServerCertificate()};
     } else {
         fetched = Rustendo::Account::FetchNetworkConfig();
     }

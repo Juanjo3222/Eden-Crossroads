@@ -5,10 +5,13 @@
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
+#include <memory>
+#include <set>
 
 #include <fmt/format.h>
 #include <nlohmann/json.hpp>
 #include <openssl/evp.h>
+#include <openssl/sha.h>
 #include <openssl/ssl.h>
 #include <openssl/x509_vfy.h>
 
@@ -23,6 +26,8 @@ namespace {
 
 constexpr const char* Host = "e0d67c509fb203858ebcb2fe3f88c2aa.baas.nintendo.com";
 constexpr const char* ServerAddress = "89.168.58.206";
+// As used by OpenJinx; Pia needs a second address to classify the NAT.
+constexpr const char* NatAddress = "145.241.167.178";
 
 // The server's certificate as it was on 2026-12-31 (SHA-256 2C:44:CF:93:...:5E:80:75), issued by
 // "SwitchNet Local CA". Only this certificate is accepted; if they replace it, replace it here.
@@ -129,7 +134,105 @@ long long Expiry(const std::string& jwt) {
     return exp != claims.end() && exp->is_number() ? exp->get<long long>() : 0;
 }
 
+/// A client that accepts only LinkSol's pinned certificate; null if the pin cannot be written.
+std::unique_ptr<httplib::SSLClient> Client() {
+    const auto pin = Directory() / "server.pem";
+    if (!OpenPak::Platform::WriteAtomically(pin, PinnedCertificate)) {
+        return nullptr;
+    }
+    auto client = std::make_unique<httplib::SSLClient>(Host, 443);
+    client->set_hostname_addr_map({{Host, ServerAddress}});
+    client->set_ca_cert_path(pin.string());
+    // The pinned certificate is not a root: trust it as it is.
+    X509_VERIFY_PARAM_set_flags(SSL_CTX_get0_param(client->ssl_context()),
+                                X509_V_FLAG_PARTIAL_CHAIN);
+    client->enable_server_certificate_verification(true);
+    client->set_follow_location(false);
+    client->set_connection_timeout(10);
+    client->set_read_timeout(15);
+    return client;
+}
+
+/// A name from the server that is safe to use as one path component.
+bool SafeName(const std::string& name) {
+    return !name.empty() && name.size() <= 64 && name != "." && name != ".." &&
+           name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+                                  "0123456789_.-") == std::string::npos;
+}
+
+std::string Sha256Hex(const std::string& data) {
+    unsigned char digest[SHA256_DIGEST_LENGTH];
+    SHA256(reinterpret_cast<const unsigned char*>(data.data()), data.size(), digest);
+    std::string out;
+    for (const unsigned char byte : digest) {
+        out += fmt::format("{:02x}", byte);
+    }
+    return out;
+}
+
 } // namespace
+
+const char* NatHost() {
+    return NatAddress;
+}
+
+void SyncDeliveryCache(std::uint64_t title_id, const std::filesystem::path& directory) {
+    const std::string access = Text(Load(), "access_token");
+    auto client = Client();
+    if (access.empty() || !client) {
+        return;
+    }
+    const httplib::Headers headers{{"Authorization", "Bearer " + access}};
+    const std::string base = fmt::format("/emulator/v1/bcat/{:016x}", title_id);
+    const auto answer = client->Get(base, headers);
+    if (!answer || answer->status != 200) {
+        LOG_WARNING(WebService, "[LinkSol] No delivery data ({})",
+                    answer ? std::to_string(answer->status) : httplib::to_string(answer.error()));
+        return;
+    }
+    const auto manifest = nlohmann::json::parse(answer->body, nullptr, false);
+    if (!manifest.is_object() || !manifest.contains("directories") ||
+        !manifest["directories"].is_array()) {
+        LOG_WARNING(WebService, "[LinkSol] Unreadable delivery data list");
+        return;
+    }
+    int downloaded = 0;
+    for (const auto& entry : manifest["directories"]) {
+        const std::string name = entry.is_object() ? Text(entry, "name") : std::string{};
+        if (!SafeName(name) || !entry.contains("files") || !entry["files"].is_array()) {
+            continue;
+        }
+        std::set<std::string> wanted;
+        for (const auto& item : entry["files"]) {
+            const std::string file = item.is_object() ? Text(item, "name") : std::string{};
+            if (!SafeName(file)) {
+                continue;
+            }
+            wanted.insert(file);
+            const std::string hash = Text(item, "sha256");
+            const auto path = directory / name / file;
+            if (!hash.empty() && Sha256Hex(OpenPak::Platform::ReadFile(path)) == hash) {
+                continue;
+            }
+            const auto data = client->Get(fmt::format("{}/{}/{}", base, name, file), headers);
+            if (!data || data->status != 200 ||
+                (!hash.empty() && Sha256Hex(data->body) != hash)) {
+                LOG_WARNING(WebService, "[LinkSol] Could not download {}/{}", name, file);
+                continue;
+            }
+            if (OpenPak::Platform::WriteAtomically(path, data->body)) {
+                ++downloaded;
+            }
+        }
+        std::error_code error;
+        for (const auto& old : std::filesystem::directory_iterator{directory / name, error}) {
+            if (!wanted.contains(old.path().filename().string())) {
+                std::filesystem::remove(old.path(), error);
+            }
+        }
+    }
+    LOG_INFO(WebService, "[LinkSol] Delivery data ready, {} file(s) downloaded", downloaded);
+}
 
 const char* ServerHost() {
     return ServerAddress;
@@ -161,24 +264,14 @@ std::string DisplayName() {
 }
 
 std::string SignIn(std::string_view username, std::string_view password) {
-    const auto pin = Directory() / "server.pem";
-    if (!OpenPak::Platform::WriteAtomically(pin, PinnedCertificate)) {
+    const auto client = Client();
+    if (!client) {
         return "Could not write the server certificate.";
     }
-    httplib::SSLClient client{Host, 443};
-    client.set_hostname_addr_map({{Host, ServerAddress}});
-    client.set_ca_cert_path(pin.string());
-    // The pinned certificate is not a root: trust it as it is.
-    X509_VERIFY_PARAM_set_flags(SSL_CTX_get0_param(client.ssl_context()),
-                                X509_V_FLAG_PARTIAL_CHAIN);
-    client.enable_server_certificate_verification(true);
-    client.set_follow_location(false);
-    client.set_connection_timeout(10);
-    client.set_read_timeout(15);
 
     const httplib::Params login{{"username", std::string{username}},
                                 {"password", std::string{password}}};
-    const auto answer = client.Post("/login", login);
+    const auto answer = client->Post("/login", login);
     if (!answer) {
         LOG_WARNING(WebService, "[LinkSol] sign-in failed ({})", httplib::to_string(answer.error()));
         return "Could not reach LinkSol, or its certificate changed.";
