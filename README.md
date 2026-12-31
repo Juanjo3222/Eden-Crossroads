@@ -5,30 +5,31 @@
 # SPDX-FileCopyrightText: 2018 yuzu Emulator Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 -->
-# Eden Crossroads
-
-Formerly Eden PanDON'T: the builds Pando won't give you (yet).
+# Eden Crossroads: one emulator, every network that will have us
 
 > What the original creators don't do, we do. Politely.
 
-Unofficial Linux, Windows and Android builds of [eden-nx](https://github.com/denebblue/eden-nx), a fork of the Eden emulator
-with online support, now with more than one online network to choose from. Based on tag `v1.4.8`, with three small compile fixes so it builds on Linux.
-Three. Just putting that number out there.
+Unofficial Linux, Windows and Android builds of [eden-nx](https://github.com/denebblue/eden-nx), a fork of the Eden emulator,
+where you pick which online network you play on. Formerly Eden PanDON'T. Based on tag `v1.4.8`, with three small compile
+fixes so it builds on Linux. Three. Just putting that number out there.
 
-It is not affiliated with or endorsed by the Eden, eden-nx, Pando, OpenPak, Rustendo or LinkSol teams. Report problems here. We actually read
-them. Please do not take them to those teams.
+It is not affiliated with or endorsed by the Eden, eden-nx, Pando, OpenPak, Rustendo or LinkSol teams. Report problems
+here. We actually read them. Please do not take them to those teams.
 
 ## Online networks
 
-Pick one in `Online > Online Network`, or turn online off. This is in the source; the published releases do not have it
-yet. All but Pando are experimental and have only been run on Linux.
+Pick one in `Online > Online Network`, or turn online off. Four networks, one menu. They did not have to be introduced
+to each other, but here we are.
 
-| Network | Sign-in | Games |
-|---------|---------|-------|
-| [Pando](https://pandoproject.net) | yes | as in eden-nx |
-| [OpenPak](https://openpak.org) | yes | Super Mario Maker 2 reaches Course World |
-| [Rustendo](https://rustendo.network) | yes, in the browser | not yet |
-| [LinkSol](https://linksol.doughston.dev) | yes | not yet |
+| Network | Sign-in | Tried on Linux |
+|---------|---------|----------------|
+| [Pando](https://pandoproject.net) | yes | Splatoon 3 online, Super Mario Maker 2 reaches Course World |
+| [OpenPak](https://openpak.org) | yes | Super Mario Maker 2 reaches Course World; Splatoon 3 connects, then asks for a new character |
+| [Rustendo](https://rustendo.network) | yes, in the browser | sign-in only, games do not connect yet |
+| [LinkSol](https://linksol.doughston.dev) | yes | sign-in only, games do not connect yet |
+
+OpenPak, Rustendo and LinkSol are experimental. "Tried" means we saw it happen, not that a full match was played.
+We could have written "supported" and let you find out.
 
 LinkSol's server certificate is pinned as it was seen on December 31, 2026; its team has not confirmed it. Sign in there
 with a password you use nowhere else.
@@ -36,20 +37,25 @@ with a password you use nowhere else.
 ## Why this exists
 
 - **Linux:** yes, Linux. It turns out it was possible.
+- **Choice:** your games, your network. Changing servers should not mean changing emulators.
 - **Android:** published with its limitations written down. Transparency is free.
 - **Windows:** built from this repository; not yet run on a Windows machine.
 
 ## Download
 
 Get **this** build from [our releases](../../releases). The links further down belong to the original Eden project.
+The releases published so far are the Eden PanDON'T ones, with Pando only. The network menu is in the source and will be
+in the next release.
 
 ## Android
 
+No network menu yet: the app uses Pando. Said here so nobody has to go looking for it.
+
 Mario Kart 8 reaches online play on a real phone. An actual one. A completed race is not yet confirmed.
 
-The Android build has a basic online client: browser sign-in, the account card,
-NPLN patch preparation and BCAT download. What's missing, in writing. You're welcome: friends, presence and notifications are not ported,
-and other games are untested on Android. See the release notes.
+The Android build has a basic online client: browser sign-in, the account card, NPLN patch preparation and BCAT
+download. What's missing, in writing. You're welcome: friends, presence and notifications are not ported, and other games
+are untested on Android. See the release notes.
 
 ```sh
 cd src/android && ./gradlew assembleMainlineRelease
@@ -60,10 +66,11 @@ cd src/android && ./gradlew assembleMainlineRelease
 - [Eden](https://git.eden-emu.dev/eden-emu/eden) and its contributors: the emulator itself
 - [yuzu](https://yuzu-mirror.github.io/) and Sudachi: the projects Eden derives from
 - [eden-nx](https://github.com/denebblue/eden-nx) (denebblue, alyeri and contributors): the online support this build is based on
-- [Pando](https://pandoproject.net): the online services this build connects to (thank you, sincerely)
-- [OpenPak](https://openpak.org) and [OpenPak Harbor](https://github.com/openpak/harbor) (tobagin and OpenPak): the network
-  profile, certificate and sign-in code. Some of those files are AGPL-3.0-only; their headers say which
-- [Rustendo](https://github.com/RustendoNetwork/Backend): the account API the sign-in is written against
+- [Pando](https://pandoproject.net), [OpenPak](https://openpak.org), [Rustendo](https://rustendo.network) and
+  [LinkSol](https://linksol.doughston.dev): the online services this build connects to (thank you, sincerely)
+- [OpenPak Harbor](https://github.com/openpak/harbor) (tobagin and OpenPak): the network profile, certificate and sign-in
+  code. Some of those files are AGPL-3.0-only; their headers say which
+- [Rustendo's backend](https://github.com/RustendoNetwork/Backend): the account API the sign-in is written against
 - [OpenJinx](https://github.com/KKiiya/OpenJinx) (KKiiya): how to talk to LinkSol
 - [Anylinux-AppImages](https://github.com/pkgforge-dev/Anylinux-AppImages) (pkgforge-dev): AppImage packaging
 

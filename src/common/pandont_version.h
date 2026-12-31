@@ -13,9 +13,9 @@
 namespace PanDont {
 
 inline constexpr const char* Tag = "v1.4.8-r1";
-inline constexpr const char* Repo = "Juanjo3222/Eden-PanDONT";
+inline constexpr const char* Repo = "Juanjo3222/Eden-Crossroads";
 inline constexpr const char* RepoOwner = "Juanjo3222";
-inline constexpr const char* RepoName = "Eden-PanDONT";
+inline constexpr const char* RepoName = "Eden-Crossroads";
 
 // "v1.4.8-r2" -> {1, 4, 8, 2}; nullopt for any other shape.
 inline std::optional<std::array<int, 4>> ParseTag(std::string_view tag) {
