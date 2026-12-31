@@ -14,6 +14,8 @@
 #include <string>
 #include <thread>
 
+#include <QPointer>
+#include <QCursor>
 #include <QActionGroup>
 #include <QClipboard>
 #include <QCoreApplication>
@@ -328,7 +330,22 @@ void MainWindow::OnlineConnectMenu() {
     online_account_button->setStyleSheet(
         QStringLiteral("#OnlineAccountButton { padding: 1px 8px 1px 4px; border-radius: 6px; }"));
     statusBar()->addPermanentWidget(online_account_button);
-    connect(online_account_button, &QToolButton::clicked, this, [this] {
+    connect(online_account_button, &QToolButton::clicked, this,
+            [this, openpak_sign_in, openpak_sign_out] {
+        if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::OpenPak) {
+            if (!OpenPak::Account::SignedIn()) {
+                openpak_sign_in->setEnabled(true);
+                openpak_sign_in->trigger();
+                return;
+            }
+            QMenu menu(this);
+            connect(menu.addAction(tr("Open openpak.org")), &QAction::triggered, this,
+                    [] { QDesktopServices::openUrl(QUrl(QStringLiteral("https://openpak.org"))); });
+            openpak_sign_out->setEnabled(true);
+            menu.addAction(openpak_sign_out);
+            menu.exec(QCursor::pos());
+            return;
+        }
         OnlineOpenAccountPage(Common::OnlineAccount::IsLinked() &&
                                         online_controller->PendingRequests() > 0
                                     ? OnlineAccountDialog::kRequestsPage
@@ -643,6 +660,34 @@ void MainWindow::OnlineConnectMenu() {
 
 void MainWindow::OnlineUpdateAccountButton() {
     if (!online_account_button) {
+        return;
+    }
+    const auto network = Settings::values.online_network.GetValue();
+    online_account_button->setVisible(network != Settings::OnlineNetwork::Off);
+    if (network == Settings::OnlineNetwork::OpenPak) {
+        const bool signed_in = OpenPak::Account::SignedIn();
+        const QString display =
+            signed_in ? QString::fromStdString(OpenPak::Account::DisplayName()) : QString{};
+        online_account_button->setIcon(QIcon(OnlineUi::Avatar(QByteArray{}, display, 22, palette(),
+                                                              devicePixelRatioF())));
+        QString text = display.isEmpty() ? QStringLiteral("OpenPak") : display;
+        text.replace(QLatin1Char('&'), QStringLiteral("&&"));
+        online_account_button->setText(signed_in ? text : tr("Sign in to OpenPak"));
+        online_account_button->setToolTip(signed_in ? tr("OpenPak account")
+                                                    : tr("Sign in with your OpenPak account"));
+        // A sign-in kept without the name: read it once, off the window's thread.
+        static bool asked = false;
+        if (signed_in && display.isEmpty() && !asked) {
+            asked = true;
+            std::thread{[window = QPointer<MainWindow>(this)] {
+                OpenPak::Account::FetchDisplayName();
+                QMetaObject::invokeMethod(qApp, [window] {
+                    if (window) {
+                        window->OnlineUpdateAccountButton();
+                    }
+                });
+            }}.detach();
+        }
         return;
     }
     const bool linked = Common::OnlineAccount::IsLinked();

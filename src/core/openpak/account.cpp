@@ -257,9 +257,29 @@ u64 UserId(const nlohmann::json& login) {
 
 } // namespace
 
+// No lock on these reads: the file is replaced atomically, and the lock is held across the game's
+// network requests, which would stall the window.
 bool SignedIn() {
-    std::scoped_lock lock{mutex};
     return !Text(Load(), "account_id").empty();
+}
+
+std::string DisplayName() {
+    return Text(Load(), "display_name");
+}
+
+void FetchDisplayName() {
+    const std::string bearer = Text(Load(), "bearer");
+    if (bearer.empty()) {
+        return;
+    }
+    const auto me = Parsed(Website()->Get("/api/v1/me", Bearer(bearer)), "profile");
+    const std::string name = Text(me, "display_name");
+    std::scoped_lock lock{mutex};
+    auto session = Load();
+    if (!name.empty() && Text(session, "bearer") == bearer) {
+        session["display_name"] = name;
+        Save(session);
+    }
 }
 
 std::string SignIn(std::string_view email, std::string_view password) {
@@ -298,6 +318,8 @@ std::string SignIn(std::string_view email, std::string_view password) {
         return "Signed in to the website, but the console server refused this install.";
     }
     session["account_id"] = fmt::format("{:016x}", account_id);
+    const auto me = Parsed(website->Get("/api/v1/me", Bearer(bearer)), "profile");
+    session["display_name"] = Text(me, "display_name");
     if (!Save(session)) {
         return "Could not save the session.";
     }

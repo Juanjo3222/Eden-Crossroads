@@ -17,6 +17,12 @@ namespace OpenPak::Account {
 /// Whether a sign-in is kept on this computer.
 bool SignedIn();
 
+/// The account's name as last read from the website; empty when unknown. Does not block.
+std::string DisplayName();
+
+/// Reads the name from the website and keeps it. Blocking.
+void FetchDisplayName();
+
 /// Signs in with an OpenPak account and links this install to it. Returns an empty string, or a
 /// message to show. Blocking. The password is used once and never stored or logged.
 std::string SignIn(std::string_view email, std::string_view password);
