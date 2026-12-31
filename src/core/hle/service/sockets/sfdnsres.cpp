@@ -125,6 +125,9 @@ static std::string GetConfiguredIp(const std::string& setting, const char* env_v
 // On accepte donc aussi une activation par l'environnement, exactement comme GetConfiguredIp le
 // fait deja pour les deux adresses. Une valeur vide, « 0 », « false » ou « no » ne l'active pas.
 static bool RedirectionOnlineActive() {
+    if (!Settings::IsPandoSelected()) {
+        return false;
+    }
     if (Settings::values.enable_online.GetValue()) {
         return true;
     }

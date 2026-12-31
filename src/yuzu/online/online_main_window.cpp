@@ -14,6 +14,7 @@
 #include <string>
 #include <thread>
 
+#include <QActionGroup>
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDateTime>
@@ -279,6 +280,20 @@ void MainWindow::OnlineConnectMenu() {
     online_action_sign_in = online_menu->addAction(tr("&Sign In..."));
     online_action_sign_out = online_menu->addAction(tr("Sign &Out"));
     online_menu->addSeparator();
+    QMenu* const network_menu = online_menu->addMenu(tr("Online &Network"));
+    auto* const network_group = new QActionGroup(network_menu);
+    const auto add_network = [network_menu, network_group](const QString& text,
+                                                           Settings::OnlineNetwork network) {
+        QAction* const action = network_menu->addAction(text);
+        action->setCheckable(true);
+        action->setData(static_cast<int>(network));
+        network_group->addAction(action);
+        return action;
+    };
+    add_network(tr("&Off"), Settings::OnlineNetwork::Off);
+    add_network(tr("&Pando"), Settings::OnlineNetwork::Pando);
+    // Not connected yet.
+    add_network(tr("Open&Pak (coming soon)"), Settings::OnlineNetwork::OpenPak)->setEnabled(false);
     online_action_redirection = online_menu->addAction(tr("&Enable Online Play"));
     online_action_redirection->setCheckable(true);
     online_action_redirection->setToolTip(
@@ -315,9 +330,16 @@ void MainWindow::OnlineConnectMenu() {
                                     : OnlineAccountDialog::kHomePage);
     });
 
-    const auto refresh_link_state = [this] {
+    const auto refresh_link_state = [this, network_group] {
         const bool linked = Common::OnlineAccount::IsLinked();
-        online_action_sign_in->setEnabled(!linked);
+        const bool pando = Settings::IsPandoSelected();
+        for (QAction* const action : network_group->actions()) {
+            action->setChecked(action->data().toInt() ==
+                               static_cast<int>(Settings::values.online_network.GetValue()));
+        }
+        online_action_open_account->setEnabled(pando);
+        online_action_redirection->setEnabled(pando);
+        online_action_sign_in->setEnabled(pando && !linked);
         online_action_sign_out->setEnabled(linked);
         OnlineUpdateAccountButton();
     };
@@ -336,6 +358,15 @@ void MainWindow::OnlineConnectMenu() {
     online_action_notifications->setChecked(
         UISettings::values.online_notifications_enabled.GetValue());
 
+    connect(network_group, &QActionGroup::triggered, this,
+            [this, refresh_link_state](QAction* action) {
+                Settings::values.online_network.SetValue(
+                    static_cast<Settings::OnlineNetwork>(action->data().toInt()));
+                OnSaveConfig();
+                refresh_link_state();
+                statusBar()->showMessage(tr("Restart Eden for the network change to fully apply."),
+                                         8000);
+            });
     connect(online_action_open_account, &QAction::triggered, this,
             [this] { OnlineOpenAccountPage(OnlineAccountDialog::kHomePage); });
     connect(online_action_sign_in, &QAction::triggered, this,

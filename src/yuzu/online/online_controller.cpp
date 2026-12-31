@@ -23,6 +23,7 @@
 #include "common/fs/path_util.h"
 #include "common/logging.h"
 #include "common/online_account.h"
+#include "common/settings.h"
 #include "common/online_compatible_titles.h"
 #include "common/online_friends.h"
 #include "common/uuid.h"
@@ -302,6 +303,10 @@ void OnlineController::SignOut() {
 }
 
 void OnlineController::HandleSessionLost() {
+    // Another network hides the account without ending the session.
+    if (!Settings::IsPandoSelected()) {
+        return;
+    }
     if (!was_linked || Common::OnlineAccount::IsLinked()) {
         return;
     }

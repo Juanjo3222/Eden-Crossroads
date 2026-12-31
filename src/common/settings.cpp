@@ -83,6 +83,10 @@ SWITCHABLE(ConfirmStop, true);
 
 Values values;
 
+bool IsPandoSelected() {
+    return values.online_network.GetValue() == OnlineNetwork::Pando;
+}
+
 std::string GetTimeZoneString(TimeZone time_zone) {
     const auto time_zone_index = static_cast<std::size_t>(time_zone);
     ASSERT(time_zone_index < Common::TimeZone::GetTimeZoneStrings().size());

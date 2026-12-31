@@ -14,6 +14,7 @@
 
 #include "common/fs/path_util.h"
 #include "common/logging.h"
+#include "common/settings.h"
 #include "web_service/online_api.h"
 #include "common/online_compatible_titles.h"
 #include "web_service/game_catalog.h"
@@ -102,6 +103,9 @@ Cached LoadCache() {
 
 // Returns true when a verified catalog (new or unchanged) was confirmed by the server.
 bool Refresh(Cached& cached) {
+    if (!Settings::IsPandoSelected()) {
+        return false;
+    }
     httplib::Client client(OnlineApi::BaseUrl());
     client.set_connection_timeout(5);
     client.set_read_timeout(5);

@@ -16,6 +16,7 @@
 
 #include "common/fs/path_util.h"
 #include "common/logging.h"
+#include "common/settings.h"
 #include "common/npln_version_policy.h"
 #ifdef __ANDROID__
 #include "web_service/android_ca_bundle.h"
@@ -187,6 +188,9 @@ void DownloadTitleIndex() {
             state.last_index_attempt = std::chrono::steady_clock::now();
         }
         std::call_once(state.initialized, LoadCache);
+        if (!Settings::IsPandoSelected()) {
+            return;
+        }
         httplib::Client client(OnlineApi::BaseUrl());
         client.set_connection_timeout(5);
         client.set_read_timeout(5);
@@ -272,6 +276,9 @@ void DownloadTitleIndex() {
 
 void Download(std::uint64_t title_id, const std::string& build_id) {
     try {
+        if (!Settings::IsPandoSelected()) {
+            return;
+        }
         httplib::Client client(OnlineApi::BaseUrl());
         client.set_connection_timeout(5);
         client.set_read_timeout(5);

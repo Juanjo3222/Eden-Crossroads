@@ -34,6 +34,7 @@
 #include "common/hex_util.h"
 #include "common/logging.h"
 #include "common/online_account.h"
+#include "common/settings.h"
 #include "common/string_util.h"
 #ifdef __ANDROID__
 #include "web_service/android_ca_bundle.h"
@@ -332,6 +333,9 @@ void Configure(httplib::Client& client, int timeout_seconds) {
 
 httplib::Result Send(const std::string& method, const std::string& path, const std::string& body,
                      const std::string& bearer, const char* content_type = "application/json") {
+    if (!Settings::IsPandoSelected()) {
+        return httplib::Result{nullptr, httplib::Error::Connection};
+    }
     // One keep-alive connection for account calls; avatars use their own (see FetchAvatar).
     static std::mutex client_mutex;
     static httplib::Client client = [] {
@@ -451,6 +455,9 @@ std::unordered_map<u64, AvatarEntry> avatar_cache;
 // Fetches the picture on its own connection, so a slow account call never holds avatars back.
 // nullopt on a network error; an empty vector when the player has no picture.
 std::optional<std::vector<u8>> FetchAvatar(u64 pid, s64 version) {
+    if (!Settings::IsPandoSelected()) {
+        return std::nullopt;
+    }
     static std::mutex client_mutex;
     static httplib::Client client = [] {
         httplib::Client c{BaseUrl()};
@@ -509,6 +516,11 @@ std::string WebsiteUrl(const std::string& path) {
 LoginResult SignInWithBrowser(const std::function<void(const std::string&)>& open_url,
                               bool create_account) {
     LoginResult out;
+
+    if (!Settings::IsPandoSelected()) {
+        out.error = "Pando is not the selected online network.";
+        return out;
+    }
 
     if (*ClientId == '\0') {
         out.error = "This build has no Online client id.";
@@ -1412,6 +1424,9 @@ OnlineGameList GetOnlineGames() {
 }
 
 std::vector<u8> DownloadOnlineGameIcon(const std::string& path) {
+    if (!Settings::IsPandoSelected()) {
+        return {};
+    }
     if (!path.starts_with("/api/game-icon/") || path.find("..") != std::string::npos ||
         path.find_first_of("\r\n#") != std::string::npos) {
         return {};
@@ -1439,6 +1454,9 @@ int GetNzpOnlineCount() {
 }
 
 std::optional<int> PingBackend() {
+    if (!Settings::IsPandoSelected()) {
+        return std::nullopt;
+    }
     httplib::Client client{BaseUrl()};
     Configure(client, ShortTimeoutSeconds);
     const auto start = std::chrono::steady_clock::now();
@@ -1527,6 +1545,9 @@ BcatResponse GetBcatResponse(httplib::Client& client, const std::string& path, c
 } // namespace
 
 std::optional<BcatSeed> DownloadBcatSeed(u64 title_id, std::string_view installed_hash) {
+    if (!Settings::IsPandoSelected()) {
+        return std::nullopt;
+    }
     if (title_id == 0) {
         return std::nullopt;
     }

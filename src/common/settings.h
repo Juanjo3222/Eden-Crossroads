@@ -846,6 +846,10 @@ struct Values {
     // which sit on two different addresses as Pia's NAT test requires.
     Setting<std::string> online_nat_ip{linkage, "", "online_nat_ip", Category::Network};
     Setting<std::string> online_pid{linkage, "", "online_pid", Category::Network};
+    // Pando is the default so existing installs behave as before. Off and OpenPak reach no
+    // Pando server at all: no redirection, account, presence or downloads.
+    Setting<OnlineNetwork> online_network{linkage, OnlineNetwork::Pando, "online_network",
+                                          Category::Network};
     // Set once the server/NAT addresses saved by older builds were moved to the current ones.
     Setting<bool> online_ip_migrated{linkage, false, "online_ip_migrated", Category::Network};
     // Automatic pull-on-boot/push-on-stop cloud save sync. Off: the Online server has no cloud
@@ -872,6 +876,9 @@ struct Values {
 };
 
 extern Values values;
+
+/// Whether Pando is the selected online network.
+bool IsPandoSelected();
 
 bool getDebugKnobAt(u8 i);
 

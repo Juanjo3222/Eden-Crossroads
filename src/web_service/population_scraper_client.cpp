@@ -9,6 +9,7 @@
 #include <httplib.h>
 
 #include "common/logging.h"
+#include "common/settings.h"
 
 namespace WebService {
 
@@ -36,6 +37,9 @@ void ApplyCaCertPath(httplib::Client& client) {
 } // Anonymous namespace
 
 std::optional<std::string> FetchOnlinePopulationJson() {
+    if (!Settings::IsPandoSelected()) {
+        return std::nullopt;
+    }
     httplib::Client client{"https://raw.githubusercontent.com"};
     client.set_connection_timeout(10);
     client.set_read_timeout(10);

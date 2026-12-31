@@ -125,30 +125,45 @@ void Reload() {
 }
 
 bool IsLinked() {
+    if (!Settings::IsPandoSelected()) {
+        return false;
+    }
     std::lock_guard lock{g_mutex};
     EnsureLoaded();
     return g_pid != 0;
 }
 
 u64 GetPid() {
+    if (!Settings::IsPandoSelected()) {
+        return 0;
+    }
     std::lock_guard lock{g_mutex};
     EnsureLoaded();
     return g_pid;
 }
 
 std::string GetUsername() {
+    if (!Settings::IsPandoSelected()) {
+        return {};
+    }
     std::lock_guard lock{g_mutex};
     EnsureLoaded();
     return g_username;
 }
 
 std::string GetFriendCode() {
+    if (!Settings::IsPandoSelected()) {
+        return {};
+    }
     std::lock_guard lock{g_mutex};
     EnsureLoaded();
     return g_friend_code;
 }
 
 std::string GetToken() {
+    if (!Settings::IsPandoSelected()) {
+        return {};
+    }
     std::lock_guard lock{g_mutex};
     EnsureLoaded();
     return g_token;
@@ -157,7 +172,8 @@ std::string GetToken() {
 u64 GetGeneration() {
     std::lock_guard lock{g_mutex};
     EnsureLoaded();
-    return g_generation;
+    // Switching networks changes the link state too, so derived caches must notice.
+    return g_generation + (static_cast<u64>(Settings::values.online_network.GetValue()) << 32);
 }
 
 void Save(u64 pid, std::string_view username, std::string_view friend_code,
@@ -188,6 +204,10 @@ bool ClearIfTokenMatches(std::string_view token) {
 }
 
 void WriteGuestBridge(const std::filesystem::path& sdmc_root) {
+    if (!Settings::IsPandoSelected()) {
+        void(FS::RemoveFile(sdmc_root / "config" / "online" / "session.txt"));
+        return;
+    }
     std::lock_guard lock{g_mutex};
     EnsureLoaded();
 
