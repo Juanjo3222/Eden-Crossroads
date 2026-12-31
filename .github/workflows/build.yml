@@ -18,6 +18,7 @@ permissions:
 
 env:
   CPM_SOURCE_CACHE: ${{ github.workspace }}/.cpm-cache
+  SCCACHE_GHA_ENABLED: "true"
 
 jobs:
   windows:
@@ -32,6 +33,9 @@ jobs:
           path: .cpm-cache
           key: cpm-windows-${{ hashFiles('cpmfile.json', '**/cpmfile.json') }}
           restore-keys: cpm-windows-
+
+      # Compiler cache: only the first run compiles everything.
+      - uses: mozilla-actions/sccache-action@v0.0.9
 
       - name: Generate Online client id header
         shell: bash
@@ -82,6 +86,8 @@ jobs:
             "-DCMAKE_C_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Z7" `
             "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Z7" `
             -DYUZU_TESTS=OFF `
+            -DUSE_CCACHE=ON `
+            -DCCACHE_PATH=sccache `
             -DYUZU_USE_BUNDLED_QT=ON `
             -DENABLE_QT_TRANSLATION=OFF
 
