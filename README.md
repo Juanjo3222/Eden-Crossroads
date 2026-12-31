@@ -44,13 +44,12 @@ with a password you use nowhere else.
 ## Download
 
 Get **this** build from [our releases](../../releases). The links further down belong to the original Eden project.
-The releases published so far are the Eden PanDON'T ones, with Pando only. The network menu is in the source and will be
-in the next release.
+The network menu is in `v1.4.8-r2` and later; anything older is an Eden PanDON'T build, with Pando only.
 
 ## Android
 
-The network menu made it to the phone too: `Online account > Network`. Only an OpenPak sign-in has been tried, in
-Waydroid. Not on a real phone yet. Said here so nobody has to find out on their own.
+The network menu made it to the phone too: `Online account > Network`. A Pando sign-in has been tried on a real phone,
+and an OpenPak one in Waydroid. Rustendo and LinkSol have not. Said here so nobody has to find out on their own.
 
 Mario Kart 8 reaches online play on a real phone. An actual one. A completed race is not yet confirmed.
 
