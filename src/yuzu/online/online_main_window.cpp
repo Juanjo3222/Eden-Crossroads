@@ -60,6 +60,7 @@
 #include "core/hle/service/am/applet_manager.h"
 #include "core/hle/service/olsc/online_island.h"
 #include "core/loader/loader.h"
+#include "core/linksol/account.h"
 #include "core/openpak/account.h"
 #include "core/rustendo/account.h"
 #include "frontend_common/play_time_manager.h"
@@ -300,11 +301,14 @@ void MainWindow::OnlineConnectMenu() {
     add_network(tr("&Pando"), Settings::OnlineNetwork::Pando);
     add_network(tr("Open&Pak (experimental)"), Settings::OnlineNetwork::OpenPak);
     add_network(tr("&Rustendo (experimental)"), Settings::OnlineNetwork::Rustendo);
+    add_network(tr("&LinkSol (experimental)"), Settings::OnlineNetwork::LinkSol);
     network_menu->addSeparator();
     QAction* const openpak_sign_in = network_menu->addAction(tr("Sign In to OpenPak..."));
     QAction* const openpak_sign_out = network_menu->addAction(tr("Sign Out of OpenPak"));
     QAction* const rustendo_sign_in = network_menu->addAction(tr("Sign In to Rustendo..."));
     QAction* const rustendo_sign_out = network_menu->addAction(tr("Sign Out of Rustendo"));
+    QAction* const linksol_sign_in = network_menu->addAction(tr("Sign In to LinkSol..."));
+    QAction* const linksol_sign_out = network_menu->addAction(tr("Sign Out of LinkSol"));
     online_action_redirection = online_menu->addAction(tr("&Enable Online Play"));
     online_action_redirection->setCheckable(true);
     online_action_redirection->setToolTip(
@@ -335,7 +339,24 @@ void MainWindow::OnlineConnectMenu() {
         QStringLiteral("#OnlineAccountButton { padding: 1px 8px 1px 4px; border-radius: 6px; }"));
     statusBar()->addPermanentWidget(online_account_button);
     connect(online_account_button, &QToolButton::clicked, this,
-            [this, openpak_sign_in, openpak_sign_out, rustendo_sign_in, rustendo_sign_out] {
+            [this, openpak_sign_in, openpak_sign_out, rustendo_sign_in, rustendo_sign_out,
+             linksol_sign_in, linksol_sign_out] {
+        if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::LinkSol) {
+            if (!LinkSol::Account::SignedIn()) {
+                linksol_sign_in->setEnabled(true);
+                linksol_sign_in->trigger();
+                return;
+            }
+            QMenu menu(this);
+            connect(menu.addAction(tr("Open LinkSol")), &QAction::triggered, this, [] {
+                QDesktopServices::openUrl(
+                    QUrl(QStringLiteral("https://linksol.doughston.dev")));
+            });
+            linksol_sign_out->setEnabled(true);
+            menu.addAction(linksol_sign_out);
+            menu.exec(QCursor::pos());
+            return;
+        }
         if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::Rustendo) {
             if (!Rustendo::Account::SignedIn()) {
                 rustendo_sign_in->setEnabled(true);
@@ -372,7 +393,8 @@ void MainWindow::OnlineConnectMenu() {
     });
 
     const auto refresh_link_state = [this, network_group, openpak_sign_in, openpak_sign_out,
-                                     rustendo_sign_in, rustendo_sign_out] {
+                                     rustendo_sign_in, rustendo_sign_out, linksol_sign_in,
+                                     linksol_sign_out] {
         const bool linked = Common::OnlineAccount::IsLinked();
         const bool pando = Settings::IsPandoSelected();
         for (QAction* const action : network_group->actions()) {
@@ -389,6 +411,11 @@ void MainWindow::OnlineConnectMenu() {
         const bool rustendo_signed_in = Rustendo::Account::SignedIn();
         rustendo_sign_in->setEnabled(rustendo && !rustendo_signed_in);
         rustendo_sign_out->setEnabled(rustendo && rustendo_signed_in);
+        const bool linksol = Settings::values.online_network.GetValue() ==
+                             Settings::OnlineNetwork::LinkSol;
+        const bool linksol_signed_in = LinkSol::Account::SignedIn();
+        linksol_sign_in->setEnabled(linksol && !linksol_signed_in);
+        linksol_sign_out->setEnabled(linksol && linksol_signed_in);
         online_action_open_account->setEnabled(pando);
         online_action_redirection->setEnabled(pando);
         online_action_sign_in->setEnabled(pando && !linked);
@@ -491,6 +518,42 @@ void MainWindow::OnlineConnectMenu() {
     });
     connect(rustendo_sign_out, &QAction::triggered, this, [refresh_link_state] {
         Rustendo::Account::SignOut();
+        refresh_link_state();
+    });
+    connect(linksol_sign_in, &QAction::triggered, this, [this, refresh_link_state] {
+        QDialog dialog(this);
+        dialog.setWindowTitle(tr("Sign In to LinkSol"));
+        auto* const form = new QFormLayout(&dialog);
+        auto* const login = new QLineEdit(&dialog);
+        auto* const password = new QLineEdit(&dialog);
+        password->setEchoMode(QLineEdit::Password);
+        login->setMinimumWidth(280);
+        form->addRow(tr("Login"), login);
+        form->addRow(tr("Password"), password);
+        auto* const buttons =
+            new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+        form->addRow(buttons);
+        connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+        if (dialog.exec() != QDialog::Accepted) {
+            return;
+        }
+        QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+        std::string secret = password->text().toStdString();
+        const std::string error =
+            LinkSol::Account::SignIn(login->text().trimmed().toStdString(), secret);
+        std::fill(secret.begin(), secret.end(), '\0');
+        password->clear();
+        QGuiApplication::restoreOverrideCursor();
+        if (error.empty()) {
+            QMessageBox::information(this, tr("LinkSol"), tr("Signed in."));
+        } else {
+            QMessageBox::warning(this, tr("LinkSol"), QString::fromStdString(error));
+        }
+        refresh_link_state();
+    });
+    connect(linksol_sign_out, &QAction::triggered, this, [refresh_link_state] {
+        LinkSol::Account::SignOut();
         refresh_link_state();
     });
     connect(online_action_open_account, &QAction::triggered, this,
@@ -759,6 +822,19 @@ void MainWindow::OnlineUpdateAccountButton() {
         online_account_button->setText(signed_in ? text : tr("Sign in to Rustendo"));
         online_account_button->setToolTip(signed_in ? tr("Rustendo account")
                                                     : tr("Sign in with your Rustendo account"));
+        return;
+    }
+    if (network == Settings::OnlineNetwork::LinkSol) {
+        const bool signed_in = LinkSol::Account::SignedIn();
+        const QString display =
+            signed_in ? QString::fromStdString(LinkSol::Account::DisplayName()) : QString{};
+        online_account_button->setIcon(QIcon(OnlineUi::Avatar(QByteArray{}, display, 22, palette(),
+                                                              devicePixelRatioF())));
+        QString text = display.isEmpty() ? QStringLiteral("LinkSol") : display;
+        text.replace(QLatin1Char('&'), QStringLiteral("&&"));
+        online_account_button->setText(signed_in ? text : tr("Sign in to LinkSol"));
+        online_account_button->setToolTip(signed_in ? tr("LinkSol account")
+                                                    : tr("Sign in with your LinkSol account"));
         return;
     }
     const bool linked = Common::OnlineAccount::IsLinked();

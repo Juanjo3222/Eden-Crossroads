@@ -1,0 +1,169 @@
+// SPDX-FileCopyrightText: Copyright 2026 Eden Emulator Project
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Request shapes as used by OpenJinx (KKiiya/OpenJinx, MIT).
+
+#include <cstdlib>
+#include <filesystem>
+
+#include <fmt/format.h>
+#include <nlohmann/json.hpp>
+#include <openssl/ssl.h>
+#include <openssl/x509_vfy.h>
+
+#include "common/fs/path_util.h"
+#include "common/httplib.h"
+#include "common/logging.h"
+#include "core/linksol/account.h"
+#include "core/openpak/platform.h" // file helpers, shared
+
+namespace LinkSol::Account {
+namespace {
+
+constexpr const char* Host = "e0d67c509fb203858ebcb2fe3f88c2aa.baas.nintendo.com";
+constexpr const char* ServerAddress = "89.168.58.206";
+
+// The server's certificate as it was on 2026-12-31 (SHA-256 2C:44:CF:93:...:5E:80:75), issued by
+// "SwitchNet Local CA". Only this certificate is accepted; if they replace it, replace it here.
+constexpr const char* PinnedCertificate = R"pem(-----BEGIN CERTIFICATE-----
+MIIKOjCCCCKgAwIBAgIQJ9mc3OneWgdRua4onkIsFzANBgkqhkiG9w0BAQsFADAx
+MRswGQYDVQQDDBJTd2l0Y2hOZXQgTG9jYWwgQ0ExEjAQBgNVBAoMCVN3aXRjaE5l
+dDAeFw0yNjExMDMxOTIwMDhaFw0zNjEwMzExOTIwMDhaMB0xGzAZBgNVBAMMEkdS
+SUQwIHByaXZhdGUgZWRnZTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEB
+AM76+pgbMfG0K7HpLxKQP/zNoQKZMlm0ZtozFxJ9neBtni48mkU41oU13xM5xBOA
+ffw7w0gkQRDEboXpc2l7G6w9lNhAQVbeMFXJRyTF2mx65j/ppXHOTSCJglKUGUWG
+oUmeLvepFK80gAY8EkWUn4M1FvBj/ZkrZk2cP+0lbfTFCGasqznv5xxvcWXPLjRZ
+ZKCqal3Z1svnQqscwb2haInlD69OuaDmUe+jAYnfdVfxuYYcODOCF7RmRkekkR/S
+oStAP4TctDxAG+jgcfmZi0l62VrskIrmN6pzsPq6wNeuVC+Vqx0bv7+35r7RWkuD
+XnXuPA57lFIw2Hic0nmtmoECAwEAAaOCBmAwggZcMAkGA1UdEwQCMAAwDgYDVR0P
+AQH/BAQDAgWgMBMGA1UdJQQMMAoGCCsGAQUFBwMBMIIF6AYDVR0RBIIF3zCCBduC
+H2RhdXRoLWxwMS5uZGFzLnNydi5uaW50ZW5kby5uZXSCI2RhdXRoLmhhYy5scDEu
+bmRhcy5zcnYubmludGVuZG8ubmV0gh9kY2VydC1scDEubmRhcy5zcnYubmludGVu
+ZG8ubmV0gh9hYXV0aC1scDEubmRhcy5zcnYubmludGVuZG8ubmV0giNhYXV0aC5o
+YWMubHAxLm5kYXMuc3J2Lm5pbnRlbmRvLm5ldIIfYWNlcnQtbHAxLm5kYXMuc3J2
+Lm5pbnRlbmRvLm5ldIIyZTBkNjdjNTA5ZmIyMDM4NThlYmNiMmZlM2Y4OGMyYWEu
+YmFhcy5uaW50ZW5kby5jb22CF20tbHAxLmJhYXMubmludGVuZG8uY29tgjxjZG4t
+aW1hZ2UtZTBkNjdjNTA5ZmIyMDM4NThlYmNiMmZlM2Y4OGMyYWEuYmFhcy5uaW50
+ZW5kby5jb22CFWFjY291bnRzLm5pbnRlbmRvLmNvbYIZYXBpLmFjY291bnRzLm5p
+bnRlbmRvLmNvbYIRbW9vbi5uaW50ZW5kby5jb22CKXByb2JsZW0tZGV0YWlscy5l
+bm5vdmF0ZS5zcnYubmludGVuZG8ubmV0giJhcGkuaGFjLmxwMS5jdGVzdC5zcnYu
+bmludGVuZG8ubmV0ghxhcGktbHAxLmZycy5zcnYubmludGVuZG8ubmV0ghlhcHAu
+bHAxLmZpdmUubmludGVuZG8ubmV0ghljYXBpLmxwMS5vcDIubmludGVuZG8ubmV0
+giRkcmFnb25zLmhhYy5scDEuZHJhZ29ucy5uaW50ZW5kby5uZXSCH3B1YmtleS5s
+cDEuZHJhZ29ucy5uaW50ZW5kby5uZXSCJXN0b3JhZ2UuaGFjLmxwMS5zY3NpLnNy
+di5uaW50ZW5kby5uZXSCImdvZC5oYWMubHAxLnBlbm5lLnNydi5uaW50ZW5kby5u
+ZXSCImNvbnN1bWVyLmxwMS5ucG5zLnNydi5uaW50ZW5kby5uZXSCIGJlYWNoLmhh
+Yy5scDEuZXNob3AubmludGVuZG8ubmV0ghxidmMtaGFjLWxwMS5jZG4ubmludGVu
+ZG8ubmV0giNzZXJ2aWNlLXN0YXR1cy1scDEuY2RuLm5pbnRlbmRvLm5ldIIcYXBp
+LWxwMS56bmMuc3J2Lm5pbnRlbmRvLm5ldIIZYXBpLnNlY3Quc3J2Lm5pbnRlbmRv
+Lm5ldIIkcGVybWlzc2lvbi5scDEuc2F0YS5zcnYubmludGVuZG8ubmV0giZndy5o
+YWMubHAxLnZlcm1pbGxpb24uc3J2Lm5pbnRlbmRvLm5ldIIidmFsLmhhYy5scDEu
+cGVubmUuc3J2Lm5pbnRlbmRvLm5ldIIkZnJvLTEuaGFjLmxwMS5wZW5uZS5zcnYu
+bmludGVuZG8ubmV0giRmcm8tMi5oYWMubHAxLnBlbm5lLnNydi5uaW50ZW5kby5u
+ZXSCJGZyby0zLmhhYy5scDEucGVubmUuc3J2Lm5pbnRlbmRvLm5ldIIkZnJvLTQu
+aGFjLmxwMS5wZW5uZS5zcnYubmludGVuZG8ubmV0gip0LWRjZTkzNzdiLWxwMS5s
+cDEudC5ucGxuLnNydi5uaW50ZW5kby5uZXSCKnQtNTRhNjY2ZjUtbHAxLmxwMS50
+Lm5wbG4uc3J2Lm5pbnRlbmRvLm5ldIIaZ2FtZXN5bmMubnBsbi5uaW50ZW5kby5u
+ZXSCImcyZGYzM2QwMS1scDEucy5uLnNydi5uaW50ZW5kby5uZXSCH3JlY2VpdmUt
+bHAxLmRnLnNydi5uaW50ZW5kby5uZXSCH3JlY2VpdmUtbHAxLmVyLnNydi5uaW50
+ZW5kby5uZXSCHmJjYXQtbGlzdC1scDEuY2RuLm5pbnRlbmRvLm5ldIIeYmNhdC1k
+YXRhLWxwMS5jZG4ubmludGVuZG8ubmV0giBiY2F0LXRvcGljcy1scDEuY2RuLm5p
+bnRlbmRvLm5ldDAdBgNVHQ4EFgQUfgdJ4PVrcp1BLiui/gZp92h0qTgwHwYDVR0j
+BBgwFoAUHA1v0vx9whl2p+VOVjM/NmS3/LIwDQYJKoZIhvcNAQELBQADggIBAJz8
+DraVvM6WG8eQd1eyIXJlyYflbPuAkVCE+YoAuHftvdWsODL0ugS7XprANIuLWuBh
+jjM+/UJRqgu9hT0nDJxS3C1AFEJcoq5EYQabZKY/W3goLGjuVVo1UfRaSD7xUhoG
+HyNHEvE0M1weoJ1T0ZlTvlwYlqtU/vqJeO6/w8aIgkC4JUO6MFfs47vzZ52fdMV6
+eZD/eBkrNgIi+ZVi8T8Y2gwUltlIbov+TGpx5NloFFSyvo74SdMnCJuyR3Y6IXLn
+ZGnFZr9J9iyecU9KBLCB+Oatokyl2M0T4MX4YaBbifUoPP7oLS6dkd3E9hvhSuGP
+n/t+ycxt1vkUfTK/3sRHJTkTmZHIy8qTsPd6n43LKL5EWxWZgG4DC93XUU+sK2lk
+EdZN/9/GJ8xWBJ4OTJdaxePseNVlmmMCb2ybvvSIrmtVg3c7WSHQYAG1a0/wJ/Uc
+mN/dhWLF17eDVLkAQfFEkJImG+0hv9z/wHH4r7yWkPhIQdr6zxlJ2wh9x/XO4bwK
+BnNlvtUVqdw829ziqn5zhTlhNOTiceIIZaCKER5HP4G+bz7QYumS7QWB0alHezZL
+glHoxeNPjLSvC7W8xIx9FrvzzWmzI/OfoL1+hiP3vPmPXJOigfM0lVfiFM/7waVL
+1RcnauwB2bItvWjR55YwwpsqLMVe0QIDyg5CalEH
+-----END CERTIFICATE-----
+)pem";
+
+std::filesystem::path Directory() {
+    return Common::FS::GetEdenPath(Common::FS::EdenPath::EdenDir) / "linksol";
+}
+
+// account_id, username, id_token and access_token. Written owner-only.
+nlohmann::json Load() {
+    const auto doc = nlohmann::json::parse(
+        OpenPak::Platform::ReadFile(Directory() / "session.json"), nullptr, false);
+    return doc.is_object() ? doc : nlohmann::json::object();
+}
+
+std::string Text(const nlohmann::json& object, const char* key) {
+    const auto it = object.find(key);
+    return it != object.end() && it->is_string() ? it->get<std::string>() : std::string{};
+}
+
+} // namespace
+
+bool SignedIn() {
+    return !Text(Load(), "account_id").empty();
+}
+
+std::string DisplayName() {
+    return Text(Load(), "username");
+}
+
+std::string SignIn(std::string_view username, std::string_view password) {
+    const auto pin = Directory() / "server.pem";
+    if (!OpenPak::Platform::WriteAtomically(pin, PinnedCertificate)) {
+        return "Could not write the server certificate.";
+    }
+    httplib::SSLClient client{Host, 443};
+    client.set_hostname_addr_map({{Host, ServerAddress}});
+    client.set_ca_cert_path(pin.string());
+    // The pinned certificate is not a root: trust it as it is.
+    X509_VERIFY_PARAM_set_flags(SSL_CTX_get0_param(client.ssl_context()),
+                                X509_V_FLAG_PARTIAL_CHAIN);
+    client.enable_server_certificate_verification(true);
+    client.set_follow_location(false);
+    client.set_connection_timeout(10);
+    client.set_read_timeout(15);
+
+    const httplib::Params login{{"username", std::string{username}},
+                                {"password", std::string{password}}};
+    const auto answer = client.Post("/login", login);
+    if (!answer) {
+        LOG_WARNING(WebService, "[LinkSol] sign-in failed ({})", httplib::to_string(answer.error()));
+        return "Could not reach LinkSol, or its certificate changed.";
+    }
+    if (answer->status == 401 || answer->status == 403) {
+        return "Wrong username or password.";
+    }
+    const auto doc = nlohmann::json::parse(answer->body, nullptr, false);
+    if (answer->status != 200 || !doc.is_object()) {
+        LOG_WARNING(WebService, "[LinkSol] sign-in failed ({})", answer->status);
+        return fmt::format("LinkSol did not accept the sign-in ({}).", answer->status);
+    }
+    const auto user = doc.find("user");
+    const std::string id =
+        user != doc.end() && user->is_object() ? Text(*user, "id") : std::string{};
+    const std::string token = Text(doc, "idToken");
+    if (token.empty() || std::strtoull(id.c_str(), nullptr, 16) == 0) {
+        return "LinkSol answered without an account.";
+    }
+    const std::string nickname = Text(*user, "nickname");
+    const nlohmann::json session{
+        {"account_id", id},
+        {"username", nickname.empty() ? std::string{username} : nickname},
+        {"id_token", token},
+        {"access_token", Text(doc, "accessToken")},
+    };
+    if (!OpenPak::Platform::WriteAtomically(Directory() / "session.json", session.dump(2))) {
+        return "Could not save the session.";
+    }
+    LOG_INFO(WebService, "[LinkSol] Signed in");
+    return {};
+}
+
+void SignOut() {
+    std::error_code error;
+    std::filesystem::remove(Directory() / "session.json", error);
+}
+
+} // namespace LinkSol::Account

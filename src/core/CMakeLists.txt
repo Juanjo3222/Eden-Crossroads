@@ -1313,6 +1313,9 @@ target_sources(core PRIVATE
 # Rustendo: account sign-in.
 target_sources(core PRIVATE rustendo/account.cpp)
 
+# LinkSol: account sign-in.
+target_sources(core PRIVATE linksol/account.cpp)
+
 target_link_libraries(core PRIVATE OpenSSL::SSL OpenSSL::Crypto)
 
 add_executable(pseudo_device_id_tests EXCLUDE_FROM_ALL
