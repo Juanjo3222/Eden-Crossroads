@@ -478,7 +478,8 @@ void PrepareForGame(std::uint64_t title_id, const std::string& build_id) {
                     now + std::chrono::seconds(interval - (wall_now - checked_at));
             }
         }
-        if (now >= state.next_refresh[target]) {
+        // Only Pando serves the catalog: another network must not use up the check interval.
+        if (Settings::IsPandoSelected() && now >= state.next_refresh[target]) {
             state.next_refresh[target] = now + RefreshInterval;
             refresh = true;
         }
