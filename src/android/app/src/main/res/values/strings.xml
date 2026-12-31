@@ -1799,7 +1799,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     <string name="online_create_account">Create account</string>
     <string name="online_sign_out">Sign out</string>
     <string name="online_sign_in_pending">A sign-in is already waiting for the browser.</string>
-    <string name="online_sign_in_ok">Signed in. Online is enabled.</string>
+    <string name="online_sign_in_ok">Signed in.</string>
     <string name="online_no_browser">No web browser found.</string>
     <string name="online_enabled">Online enabled</string>
+    <string name="online_account_on">Online account: %1$s</string>
+    <string name="online_network">Network</string>
+    <string name="online_off">Online is off.</string>
+    <string name="online_password_network">You are not signed in. This network is experimental.</string>
+    <string name="online_email">Email</string>
+    <string name="online_login">Login</string>
+    <string name="online_password">Password</string>
 </resources>

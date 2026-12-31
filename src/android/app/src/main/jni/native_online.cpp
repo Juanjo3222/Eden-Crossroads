@@ -16,15 +16,78 @@
 #include "common/settings.h"
 #include "core/core.h"
 #include "core/hle/service/acc/profile_manager.h"
+#include "core/linksol/account.h"
+#include "core/openpak/account.h"
+#include "core/rustendo/account.h"
 #include "jni/android_config.h"
 #include "jni/native.h"
 #include "web_service/online_api.h"
 
 extern std::unique_ptr<AndroidConfig> global_config;
 
+namespace {
+
+Settings::OnlineNetwork Network() {
+    return Settings::values.online_network.GetValue();
+}
+
+void SaveConfig() {
+    if (global_config) {
+        global_config->AndroidConfig::SaveAllValues();
+    }
+}
+
+} // Anonymous namespace
+
 extern "C" {
 
+jint Java_org_yuzu_yuzu_1emu_utils_NativeOnline_network(JNIEnv*, jobject) {
+    return static_cast<jint>(Network());
+}
+
+void Java_org_yuzu_yuzu_1emu_utils_NativeOnline_setNetwork(JNIEnv*, jobject, jint network) {
+    if (network < 0 || network > static_cast<jint>(Settings::OnlineNetwork::LinkSol)) {
+        return;
+    }
+    Settings::values.online_network.SetValue(static_cast<Settings::OnlineNetwork>(network));
+    SaveConfig();
+}
+
+jstring Java_org_yuzu_yuzu_1emu_utils_NativeOnline_signInWithPassword(JNIEnv* env, jobject,
+                                                                      jstring login,
+                                                                      jstring password) {
+    const std::string name = Common::Android::GetJString(env, login);
+    std::string secret = Common::Android::GetJString(env, password);
+    std::string error = "This network does not sign in with a password.";
+    if (Network() == Settings::OnlineNetwork::OpenPak) {
+        error = OpenPak::Account::SignIn(name, secret);
+    } else if (Network() == Settings::OnlineNetwork::LinkSol) {
+        error = LinkSol::Account::SignIn(name, secret);
+    }
+    secret.assign(secret.size(), '\0');
+    return Common::Android::ToJString(env, error);
+}
+
 jstring Java_org_yuzu_yuzu_1emu_utils_NativeOnline_username(JNIEnv* env, jobject) {
+    // A sign-in kept without a name still has to read as signed in.
+    const auto named = [env](const std::string& name, const char* fallback) {
+        return Common::Android::ToJString(env, name.empty() ? std::string{fallback} : name);
+    };
+    switch (Network()) {
+    case Settings::OnlineNetwork::OpenPak:
+        return OpenPak::Account::SignedIn() ? named(OpenPak::Account::DisplayName(), "OpenPak")
+                                            : Common::Android::ToJString(env, "");
+    case Settings::OnlineNetwork::Rustendo:
+        return Rustendo::Account::SignedIn() ? named(Rustendo::Account::DisplayName(), "Rustendo")
+                                             : Common::Android::ToJString(env, "");
+    case Settings::OnlineNetwork::LinkSol:
+        return LinkSol::Account::SignedIn() ? named(LinkSol::Account::DisplayName(), "LinkSol")
+                                            : Common::Android::ToJString(env, "");
+    case Settings::OnlineNetwork::Off:
+        return Common::Android::ToJString(env, "");
+    default:
+        break;
+    }
     if (!Common::OnlineAccount::IsLinked()) {
         return Common::Android::ToJString(env, "");
     }
@@ -34,7 +97,7 @@ jstring Java_org_yuzu_yuzu_1emu_utils_NativeOnline_username(JNIEnv* env, jobject
 // Blocking. The account picture as an encoded image, or an empty array when there is none.
 jbyteArray Java_org_yuzu_yuzu_1emu_utils_NativeOnline_avatar(JNIEnv* env, jobject) {
     std::vector<u8> image;
-    if (Common::OnlineAccount::IsLinked()) {
+    if (Network() == Settings::OnlineNetwork::Pando && Common::OnlineAccount::IsLinked()) {
         const auto me = WebService::OnlineApi::GetMe();
         if (me.ok && me.avatar_version > 0) {
             image = WebService::OnlineApi::GetAvatar(me.pid, me.avatar_version);
@@ -62,6 +125,10 @@ jstring Java_org_yuzu_yuzu_1emu_utils_NativeOnline_signIn(JNIEnv* env, jobject,
         }
     };
 
+    if (Network() == Settings::OnlineNetwork::Rustendo) {
+        return Common::Android::ToJString(env, Rustendo::Account::SignIn(open_url, {}));
+    }
+
     const auto result = WebService::OnlineApi::SignInWithBrowser(open_url, create_account);
     if (!result.ok) {
         return Common::Android::ToJString(env, result.error);
@@ -74,20 +141,29 @@ jstring Java_org_yuzu_yuzu_1emu_utils_NativeOnline_signIn(JNIEnv* env, jobject,
         profiles.WriteUserSaveFile();
     }
     Settings::values.enable_online.SetValue(true);
-    if (global_config) {
-        global_config->AndroidConfig::SaveAllValues();
-    }
+    SaveConfig();
     return Common::Android::ToJString(env, "");
 }
 
 void Java_org_yuzu_yuzu_1emu_utils_NativeOnline_signOut(JNIEnv*, jobject) {
+    // These two only tell the website; off the UI thread.
+    if (Network() == Settings::OnlineNetwork::OpenPak) {
+        OpenPak::Account::SignOut();
+        return;
+    }
+    if (Network() == Settings::OnlineNetwork::Rustendo) {
+        Rustendo::Account::SignOut();
+        return;
+    }
+    if (Network() == Settings::OnlineNetwork::LinkSol) {
+        LinkSol::Account::SignOut();
+        return;
+    }
     const std::string token = Common::OnlineAccount::GetToken();
     std::thread{[token] { WebService::OnlineApi::RevokeSession(token); }}.detach();
     Common::OnlineAccount::Clear();
     Settings::values.enable_online.SetValue(false);
-    if (global_config) {
-        global_config->AndroidConfig::SaveAllValues();
-    }
+    SaveConfig();
 }
 
 } // extern "C"
