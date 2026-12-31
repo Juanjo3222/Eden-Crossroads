@@ -172,7 +172,16 @@ std::string SignIn(const std::function<void(const std::string&)>& open_browser,
                                    {"code_verifier", verifier},
                                    {"redirect_uri", redirect_uri},
                                    {"client_id", ClientId}};
-    const auto token = Parsed(website.Post("/oauth/token", exchange), "token exchange");
+    auto answer = website.Post("/oauth/token", exchange);
+#ifdef __ANDROID__
+    // Android cuts a background app's network, and the browser is still in front when it answers.
+    // Retry until the player is back. A failed connection never sent the code, so it is unused.
+    for (int i = 0; i < 120 && !answer && answer.error() == httplib::Error::Connection; ++i) {
+        std::this_thread::sleep_for(std::chrono::seconds{1});
+        answer = website.Post("/oauth/token", exchange);
+    }
+#endif
+    const auto token = Parsed(answer, "token exchange");
     const std::string access = Text(token, "access_token");
     const std::string refresh = Text(token, "refresh_token");
     if (access.empty() || refresh.empty()) {

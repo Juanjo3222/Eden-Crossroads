@@ -616,7 +616,15 @@ LoginResult SignInWithBrowser(const std::function<void(const std::string&)>& ope
 
     httplib::Client client{BaseUrl()};
     Configure(client, TimeoutSeconds);
-    const auto result = client.Post("/api/oauth/token", BaseHeaders(), form);
+    auto result = client.Post("/api/oauth/token", BaseHeaders(), form);
+#ifdef __ANDROID__
+    // Android cuts a background app's network, and the browser is still in front when it answers.
+    // Retry until the player is back. A failed connection never sent the code, so it is unused.
+    for (int i = 0; i < 120 && !result && result.error() == httplib::Error::Connection; ++i) {
+        std::this_thread::sleep_for(std::chrono::seconds{1});
+        result = client.Post("/api/oauth/token", BaseHeaders(), form);
+    }
+#endif
     if (!result) {
         out.error = UnreachableMessage;
         LOG_ERROR(WebService, "SignInWithBrowser: token exchange failed: {}",
