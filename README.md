@@ -49,7 +49,8 @@ in the next release.
 
 ## Android
 
-No network menu yet: the app uses Pando. Said here so nobody has to go looking for it.
+The network menu made it to the phone too: `Online account > Network`. Only an OpenPak sign-in has been tried, in
+Waydroid. Not on a real phone yet. Said here so nobody has to find out on their own.
 
 Mario Kart 8 reaches online play on a real phone. An actual one. A completed race is not yet confirmed.
 
