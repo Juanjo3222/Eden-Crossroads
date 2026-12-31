@@ -5,6 +5,7 @@
 // one-line calls into here. Ported from Citron Online's GMainWindow (src/citron/main.cpp).
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -138,6 +139,37 @@ void ForEachGame(QStandardItemModel* model, const Fn& fn) {
 
 // ---------------------------------------------------------------------------------------------
 // Setup
+
+namespace {
+
+/// Runs a blocking sign-in off the window's thread, with a moving bar until it returns. The
+/// server's answer cannot be cancelled or measured, so there is no button and no percentage.
+std::string SignInWithProgress(QWidget* parent, const QString& label,
+                               const std::function<std::string()>& attempt) {
+    QProgressDialog progress(label, QString{}, 0, 0, parent);
+    progress.setCancelButton(nullptr);
+    progress.setWindowTitle(label);
+    progress.setWindowModality(Qt::ApplicationModal);
+    progress.setMinimumDuration(0);
+    progress.setMinimumWidth(320);
+    progress.setAutoReset(false);
+    progress.setAutoClose(false);
+    std::string error;
+    std::atomic<bool> done{false};
+    std::jthread worker([&] {
+        error = attempt();
+        done = true;
+        QMetaObject::invokeMethod(&progress, &QDialog::accept, Qt::QueuedConnection);
+    });
+    // Escape or the window's close button must not end the wait early.
+    while (!done) {
+        progress.exec();
+    }
+    worker.join();
+    return error;
+}
+
+} // namespace
 
 void MainWindow::OnlineInitialize() {
     // Builds before the move to the Online server saved the old network's addresses. Move a
@@ -469,13 +501,13 @@ void MainWindow::OnlineConnectMenu() {
         if (dialog.exec() != QDialog::Accepted) {
             return;
         }
-        QGuiApplication::setOverrideCursor(Qt::WaitCursor);
         std::string secret = password->text().toStdString();
-        const std::string error =
-            OpenPak::Account::SignIn(email->text().trimmed().toStdString(), secret);
-        std::fill(secret.begin(), secret.end(), '\0');
         password->clear();
-        QGuiApplication::restoreOverrideCursor();
+        const std::string name = email->text().trimmed().toStdString();
+        const std::string error = SignInWithProgress(
+            this, tr("Signing in to OpenPak..."),
+            [&name, &secret] { return OpenPak::Account::SignIn(name, secret); });
+        std::fill(secret.begin(), secret.end(), '\0');
         if (error.empty()) {
             QMessageBox::information(this, tr("OpenPak"), tr("Signed in."));
         } else {
@@ -538,13 +570,13 @@ void MainWindow::OnlineConnectMenu() {
         if (dialog.exec() != QDialog::Accepted) {
             return;
         }
-        QGuiApplication::setOverrideCursor(Qt::WaitCursor);
         std::string secret = password->text().toStdString();
-        const std::string error =
-            LinkSol::Account::SignIn(login->text().trimmed().toStdString(), secret);
-        std::fill(secret.begin(), secret.end(), '\0');
         password->clear();
-        QGuiApplication::restoreOverrideCursor();
+        const std::string name = login->text().trimmed().toStdString();
+        const std::string error = SignInWithProgress(
+            this, tr("Signing in to LinkSol..."),
+            [&name, &secret] { return LinkSol::Account::SignIn(name, secret); });
+        std::fill(secret.begin(), secret.end(), '\0');
         if (error.empty()) {
             QMessageBox::information(this, tr("LinkSol"), tr("Signed in."));
         } else {

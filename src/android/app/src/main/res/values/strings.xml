@@ -1809,4 +1809,5 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     <string name="online_email">Email</string>
     <string name="online_login">Login</string>
     <string name="online_password">Password</string>
+    <string name="online_signing_in">Signing in…</string>
 </resources>

@@ -12,6 +12,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import org.yuzu.yuzu_emu.R
@@ -118,10 +119,27 @@ object OnlineDialog {
             toast(activity, activity.getString(R.string.online_sign_in_pending))
             return
         }
+        val bar = LinearProgressIndicator(activity).apply { isIndeterminate = true }
+        val padding = (24 * activity.resources.displayMetrics.density).toInt()
+        val holder = LinearLayout(activity).apply {
+            setPadding(padding, padding / 2, padding, padding / 2)
+            addView(bar, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+        }
+        // Back hides it (a browser sign-in can be abandoned); the attempt goes on.
+        val progress = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.online_signing_in)
+            .setView(holder)
+            .show()
         thread {
             val error = attempt()
             signingIn.set(false)
             activity.runOnUiThread {
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    progress.dismiss()
+                }
                 OnlineProfile.refresh()
                 toast(activity, error.ifEmpty { activity.getString(R.string.online_sign_in_ok) })
             }
