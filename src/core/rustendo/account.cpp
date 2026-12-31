@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <array>
+#include <charconv>
 #include <chrono>
 #include <condition_variable>
 #include <ctime>
@@ -89,7 +90,135 @@ std::string Random() {
     return Base64Url(bytes.data(), bytes.size());
 }
 
+std::filesystem::path NetworkPath() {
+    return Common::FS::GetEdenPath(Common::FS::EdenPath::EdenDir) / "rustendo" / "network.json";
+}
+
+// Guards the session file, which a refresh rewrites, and the cached id_token.
+std::mutex session_mutex;
+std::string id_token;
+std::chrono::steady_clock::time_point id_token_expiry{};
+std::uint64_t account_id = 0;
+
+/// A usable access token, renewing it first if it is about to expire. Empty when signed out or
+/// Rustendo refuses. Call with `session_mutex` held.
+std::string AccessToken() {
+    auto session = Load();
+    const auto expires = session.find("expires_at");
+    const bool fresh = expires != session.end() && expires->is_number_integer() &&
+                       std::time(nullptr) < expires->get<long long>() - 60;
+    if (fresh) {
+        return Text(session, "access_token");
+    }
+    const std::string refresh = Text(session, "refresh_token");
+    if (refresh.empty()) {
+        return {};
+    }
+    const auto token = Parsed(Website().Post("/oauth/token",
+                                             httplib::Params{{"grant_type", "refresh_token"},
+                                                             {"refresh_token", refresh},
+                                                             {"client_id", ClientId}}),
+                              "session refresh");
+    const std::string access = Text(token, "access_token");
+    const std::string rotated = Text(token, "refresh_token");
+    if (access.empty() || rotated.empty()) {
+        return {};
+    }
+    const auto lifetime = token.find("expires_in");
+    session["access_token"] = access;
+    session["refresh_token"] = rotated; // the old one stops working
+    session["expires_at"] = static_cast<long long>(std::time(nullptr)) +
+                            (lifetime != token.end() && lifetime->is_number()
+                                 ? lifetime->get<long long>()
+                                 : 3600);
+    if (!OpenPak::Platform::WriteAtomically(SessionPath(), session.dump(2))) {
+        LOG_ERROR(WebService, "[Rustendo] Could not save the renewed session");
+    }
+    return access;
+}
+
+nlohmann::json Authorized(const std::string& path, const char* what) {
+    const std::string access = AccessToken();
+    if (access.empty()) {
+        return nlohmann::json::object();
+    }
+    return Parsed(
+        Website().Get(path, httplib::Headers{{"Authorization", "Bearer " + access}}), what);
+}
+
+/// The `sub` claim (16 hex digits) of a JWT, or 0.
+std::uint64_t Subject(const std::string& jwt) {
+    const auto first = jwt.find('.');
+    const auto second = first == std::string::npos ? first : jwt.find('.', first + 1);
+    if (second == std::string::npos) {
+        return 0;
+    }
+    std::string body = jwt.substr(first + 1, second - first - 1);
+    for (char& c : body) {
+        c = c == '-' ? '+' : c == '_' ? '/' : c;
+    }
+    body.append((4 - body.size() % 4) % 4, '=');
+    std::string decoded(body.size(), '\0');
+    const int length = EVP_DecodeBlock(reinterpret_cast<unsigned char*>(decoded.data()),
+                                       reinterpret_cast<const unsigned char*>(body.data()),
+                                       static_cast<int>(body.size()));
+    if (length <= 0) {
+        return 0;
+    }
+    decoded.resize(static_cast<std::size_t>(length));
+    const auto claims = nlohmann::json::parse(decoded.c_str(), nullptr, false);
+    const std::string sub = claims.is_object() ? Text(claims, "sub") : std::string{};
+    std::uint64_t value = 0;
+    const auto [end, error] = std::from_chars(sub.data(), sub.data() + sub.size(), value, 16);
+    return error == std::errc{} && end == sub.data() + sub.size() ? value : 0;
+}
+
 } // namespace
+
+NetworkConfig FetchNetworkConfig() {
+    std::scoped_lock lock{session_mutex};
+    auto doc = Authorized("/api/developers/network-config", "network settings");
+    const bool answered = !Text(doc, "server_host").empty() && !Text(doc, "ca_pem").empty();
+    if (answered) {
+        OpenPak::Platform::WriteAtomically(NetworkPath(), doc.dump(2));
+    } else {
+        doc = nlohmann::json::parse(OpenPak::Platform::ReadFile(NetworkPath()), nullptr, false);
+        if (!doc.is_object()) {
+            return {};
+        }
+    }
+    return {Text(doc, "server_host"), Text(doc, "nat_host"), Text(doc, "ca_pem")};
+}
+
+std::string IdToken() {
+    std::scoped_lock lock{session_mutex};
+    const auto now = std::chrono::steady_clock::now();
+    if (!id_token.empty() && now < id_token_expiry) {
+        return id_token;
+    }
+    const auto doc = Authorized("/api/game/id-token", "game token");
+    id_token = Text(doc, "id_token");
+    const auto lifetime = doc.find("expires_in");
+    const long long seconds =
+        lifetime != doc.end() && lifetime->is_number() ? lifetime->get<long long>() : 0;
+    id_token_expiry = now + std::chrono::seconds{seconds > 120 ? seconds - 60 : 30};
+    if (!id_token.empty()) {
+        account_id = Subject(id_token);
+    }
+    return id_token;
+}
+
+std::uint64_t AccountId() {
+    {
+        std::scoped_lock lock{session_mutex};
+        if (account_id != 0) {
+            return account_id;
+        }
+    }
+    IdToken();
+    std::scoped_lock lock{session_mutex};
+    return account_id;
+}
 
 bool SignedIn() {
     return !Text(Load(), "refresh_token").empty();
@@ -208,9 +337,15 @@ std::string SignIn(const std::function<void(const std::string&)>& open_browser,
 }
 
 void SignOut() {
-    const std::string refresh = Text(Load(), "refresh_token");
-    std::error_code error;
-    std::filesystem::remove(SessionPath(), error);
+    std::string refresh;
+    {
+        std::scoped_lock lock{session_mutex};
+        refresh = Text(Load(), "refresh_token");
+        std::error_code error;
+        std::filesystem::remove(SessionPath(), error);
+        id_token.clear();
+        account_id = 0;
+    }
     if (!refresh.empty()) {
         Website().Post("/oauth/revoke", httplib::Params{{"token", refresh}});
     }

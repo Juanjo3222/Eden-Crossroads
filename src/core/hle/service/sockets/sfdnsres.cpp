@@ -21,6 +21,7 @@
 #include "common/string_util.h"
 #include "common/swap.h"
 #include "core/openpak/connection.h"
+#include "core/rustendo/connection.h"
 #include "core/core.h"
 #include "core/hle/kernel/svc/online_deadline_watch.h"
 #include "core/hle/service/ipc_helpers.h"
@@ -162,6 +163,13 @@ static std::optional<std::string> GetOnlineRedirectIp(const std::string& host, u
             return name.address;
         }
         return std::nullopt;
+    }
+    if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::Rustendo) {
+        const auto address = Rustendo::Connection::Redirect(host);
+        if (address) {
+            LOG_INFO(Service, "[Rustendo] Redirecting '{}' -> '{}'", host, *address);
+        }
+        return address;
     }
     if (!RedirectionOnlineActive()) {
         return std::nullopt;
@@ -473,6 +481,10 @@ static const constexpr std::array blockedDomains = {
 static bool IsBlockedHost(const std::string& host) {
     if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::OpenPak &&
         OpenPak::Connection::Resolve(host).kind == OpenPak::NetworkProfile::GuestNameKind::Blocked) {
+        return true;
+    }
+    if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::Rustendo &&
+        Rustendo::Connection::IsNintendoName(host) && !Rustendo::Connection::Redirect(host)) {
         return true;
     }
     return std::any_of(

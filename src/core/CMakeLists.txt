@@ -1310,8 +1310,8 @@ target_sources(core PRIVATE
     openpak/network_profile.cpp
     openpak/platform.cpp)
 
-# Rustendo: account sign-in.
-target_sources(core PRIVATE rustendo/account.cpp)
+# Rustendo: account sign-in and game connection.
+target_sources(core PRIVATE rustendo/account.cpp rustendo/connection.cpp)
 
 # LinkSol: account sign-in.
 target_sources(core PRIVATE linksol/account.cpp)

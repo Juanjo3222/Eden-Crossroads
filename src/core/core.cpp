@@ -56,6 +56,7 @@
 #include "core/internal_network/network.h"
 #include "core/loader/loader.h"
 #include "core/openpak/connection.h"
+#include "core/rustendo/connection.h"
 #include "core/memory.h"
 #include "core/memory/cheat_engine.h"
 #include "core/perf_stats.h"
@@ -598,6 +599,8 @@ SystemResultStatus System::Load(Frontend::EmuWindow& emu_window, const std::stri
                                 Service::AM::FrontendAppletParameters& params) {
     if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::OpenPak) {
         OpenPak::Connection::Run(Common::FS::GetEdenPath(Common::FS::EdenPath::EdenDir));
+    } else if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::Rustendo) {
+        Rustendo::Connection::Run();
     }
     return impl->Load(*this, emu_window, filepath, params);
 }

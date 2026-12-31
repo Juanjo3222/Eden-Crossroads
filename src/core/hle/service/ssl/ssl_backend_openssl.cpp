@@ -23,6 +23,7 @@
 #include "core/hle/service/ssl/ssl_backend.h"
 #include "core/internal_network/network.h"
 #include "core/openpak/connection.h"
+#include "core/rustendo/connection.h"
 #include "core/internal_network/sockets.h"
 
 #ifdef YUZU_BUNDLED_OPENSSL
@@ -271,7 +272,17 @@ public:
             // system roots, everything else against the system roots alone.
             servername = SSL_get_servername(ssl, TLSEXT_NAMETYPE_host_name);
             if (!servername || OpenPak::Connection::IsRedirected(servername)) {
-                if (!TrustOpenPakCa()) {
+                if (!TrustPinnedCa(OpenPak::Connection::CaPem())) {
+                    return ResultInternalError;
+                }
+            }
+            SSL_set_verify(ssl, SSL_VERIFY_PEER, nullptr);
+        } else if (Settings::values.online_network.GetValue() ==
+                   Settings::OnlineNetwork::Rustendo) {
+            // Verified the same way: Rustendo's names against its CA, the rest against the system.
+            servername = SSL_get_servername(ssl, TLSEXT_NAMETYPE_host_name);
+            if (!servername || Rustendo::Connection::Redirect(servername)) {
+                if (!TrustPinnedCa(Rustendo::Connection::CaPem())) {
                     return ResultInternalError;
                 }
             }
@@ -294,9 +305,8 @@ public:
         return HandleReturn("SSL_do_handshake", 0, ret);
     }
 
-    // Gives this connection a store with the system roots and OpenPak's pinned CA.
-    bool TrustOpenPakCa() {
-        const std::string& pem = OpenPak::Connection::CaPem();
+    // Gives this connection a store with the system roots and a network's own CA.
+    bool TrustPinnedCa(const std::string& pem) {
         BIO* const pem_bio = BIO_new_mem_buf(pem.data(), static_cast<int>(pem.size()));
         X509_STORE* const store = X509_STORE_new();
         int added = 0;
@@ -311,7 +321,7 @@ public:
         BIO_free(pem_bio);
         if (added == 0 || !SSL_set0_verify_cert_store(ssl, store)) {
             X509_STORE_free(store);
-            LOG_ERROR(Service_SSL, "[OpenPak] Could not load the OpenPak CA");
+            LOG_ERROR(Service_SSL, "[Online] Could not load the network's CA");
             return false;
         }
         return true; // the SSL object owns the store now
