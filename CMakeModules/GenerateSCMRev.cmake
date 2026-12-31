@@ -49,7 +49,7 @@ else()
     set(BUILD_AUTO_UPDATE_WEBSITE "https://git.eden-emu.dev")
     set(BUILD_AUTO_UPDATE_API "stable.eden-emu.dev")
     set(BUILD_AUTO_UPDATE_REPO "eden-emu/eden")
-    set(REPO_NAME "Eden")
+    set(REPO_NAME "Eden Crossroads")
 endif()
 
 set(BUILD_ID ${GIT_REFSPEC})

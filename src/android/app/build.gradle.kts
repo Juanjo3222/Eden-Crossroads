@@ -190,7 +190,7 @@ android {
             isDefault = true
 
             manifestPlaceholders += mapOf("appNameBase" to "Eden")
-            resValue("string", "app_name_suffixed", "Eden")
+            resValue("string", "app_name_suffixed", "Eden Crossroads")
 
             ndk {
                 abiFilters += listOf("arm64-v8a")
@@ -200,7 +200,7 @@ android {
         create("genshinSpoof") {
             dimension = "version"
             manifestPlaceholders += mapOf("appNameBase" to "Eden Optimized")
-            resValue("string", "app_name_suffixed", "Eden Optimized")
+            resValue("string", "app_name_suffixed", "Eden Crossroads Optimized")
             applicationId = "com.miHoYo.Yuanshen"
 
             externalNativeBuild {
@@ -217,7 +217,7 @@ android {
         create("legacy") {
             dimension = "version"
             manifestPlaceholders += mapOf("appNameBase" to "Eden Legacy")
-            resValue("string", "app_name_suffixed", "Eden Legacy")
+            resValue("string", "app_name_suffixed", "Eden Crossroads Legacy")
             applicationId = "dev.legacy.eden_emulator"
 
             externalNativeBuild {
@@ -240,7 +240,7 @@ android {
         create("chromeOS") {
             dimension = "version"
             manifestPlaceholders += mapOf("appNameBase" to "Eden ChromeOS")
-            resValue("string", "app_name_suffixed", "Eden ChromeOS")
+            resValue("string", "app_name_suffixed", "Eden Crossroads ChromeOS")
 
             ndk {
                 abiFilters += listOf("x86_64")
@@ -267,7 +267,7 @@ android {
 
         // apply nightly suffix I/A
         resValue("string", "app_name_suffixed", "$currentName$suffix")
-        resValue("string", "app_name", "Eden$suffix")
+        resValue("string", "app_name", "Eden Crossroads$suffix")
     }
 }
 

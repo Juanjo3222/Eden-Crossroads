@@ -7,7 +7,7 @@
 
 class QWidget;
 
-// New-release notice: checks the Eden PanDON'T releases on GitHub and offers to open the
+// New-release notice: checks the Eden Crossroads releases on GitHub and offers to open the
 // download page. It never downloads or replaces anything by itself.
 class OnlineUpdater : public QObject {
     Q_OBJECT

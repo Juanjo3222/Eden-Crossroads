@@ -5,16 +5,33 @@
 # SPDX-FileCopyrightText: 2018 yuzu Emulator Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 -->
-# Eden PanDON'T: the builds Pando won't give you (yet)
+# Eden Crossroads
+
+Formerly Eden PanDON'T: the builds Pando won't give you (yet).
 
 > What the original creators don't do, we do. Politely.
 
 Unofficial Linux, Windows and Android builds of [eden-nx](https://github.com/denebblue/eden-nx), a fork of the Eden emulator
-with online support. Based on tag `v1.4.8`, with three small compile fixes so it builds on Linux.
+with online support, now with more than one online network to choose from. Based on tag `v1.4.8`, with three small compile fixes so it builds on Linux.
 Three. Just putting that number out there.
 
-It is not affiliated with or endorsed by the Eden, eden-nx or Pando teams. Report problems here. We actually read
+It is not affiliated with or endorsed by the Eden, eden-nx, Pando, OpenPak, Rustendo or LinkSol teams. Report problems here. We actually read
 them. Please do not take them to those teams.
+
+## Online networks
+
+Pick one in `Online > Online Network`, or turn online off. This is in the source; the published releases do not have it
+yet. All but Pando are experimental and have only been run on Linux.
+
+| Network | Sign-in | Games |
+|---------|---------|-------|
+| [Pando](https://pandoproject.net) | yes | as in eden-nx |
+| [OpenPak](https://openpak.org) | yes | Super Mario Maker 2 reaches Course World |
+| [Rustendo](https://rustendo.network) | yes, in the browser | not yet |
+| [LinkSol](https://linksol.doughston.dev) | yes | not yet |
+
+LinkSol's server certificate is pinned as it was seen on December 31, 2026; its team has not confirmed it. Sign in there
+with a password you use nowhere else.
 
 ## Why this exists
 
@@ -44,6 +61,10 @@ cd src/android && ./gradlew assembleMainlineRelease
 - [yuzu](https://yuzu-mirror.github.io/) and Sudachi: the projects Eden derives from
 - [eden-nx](https://github.com/denebblue/eden-nx) (denebblue, alyeri and contributors): the online support this build is based on
 - [Pando](https://pandoproject.net): the online services this build connects to (thank you, sincerely)
+- [OpenPak](https://openpak.org) and [OpenPak Harbor](https://github.com/openpak/harbor) (tobagin and OpenPak): the network
+  profile, certificate and sign-in code. Some of those files are AGPL-3.0-only; their headers say which
+- [Rustendo](https://github.com/RustendoNetwork/Backend): the account API the sign-in is written against
+- [OpenJinx](https://github.com/KKiiya/OpenJinx) (KKiiya): how to talk to LinkSol
 - [Anylinux-AppImages](https://github.com/pkgforge-dev/Anylinux-AppImages) (pkgforge-dev): AppImage packaging
 
 ## Building on Linux

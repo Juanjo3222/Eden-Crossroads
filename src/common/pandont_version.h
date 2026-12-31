@@ -8,7 +8,7 @@
 #include <optional>
 #include <string_view>
 
-// Version of the Eden PanDON'T builds, used by the new-release notice on every platform.
+// Version of the Eden Crossroads builds, used by the new-release notice on every platform.
 // Releases are tagged "vX.Y.Z-rN": bump Tag in the commit that gets released.
 namespace PanDont {
 
