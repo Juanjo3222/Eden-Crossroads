@@ -297,18 +297,18 @@ public:
     // Gives this connection a store with the system roots and OpenPak's pinned CA.
     bool TrustOpenPakCa() {
         const std::string& pem = OpenPak::Connection::CaPem();
-        BIO* const bio = BIO_new_mem_buf(pem.data(), static_cast<int>(pem.size()));
+        BIO* const pem_bio = BIO_new_mem_buf(pem.data(), static_cast<int>(pem.size()));
         X509_STORE* const store = X509_STORE_new();
         int added = 0;
-        if (bio && store) {
+        if (pem_bio && store) {
             X509_STORE_set_default_paths(store);
-            while (X509* const cert = PEM_read_bio_X509(bio, nullptr, nullptr, nullptr)) {
+            while (X509* const cert = PEM_read_bio_X509(pem_bio, nullptr, nullptr, nullptr)) {
                 added += X509_STORE_add_cert(store, cert);
                 X509_free(cert);
             }
             ERR_clear_error(); // reading past the last certificate leaves an error behind
         }
-        BIO_free(bio);
+        BIO_free(pem_bio);
         if (added == 0 || !SSL_set0_verify_cert_store(ssl, store)) {
             X509_STORE_free(store);
             LOG_ERROR(Service_SSL, "[OpenPak] Could not load the OpenPak CA");
