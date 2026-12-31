@@ -22,8 +22,8 @@
 #include "core/hle/service/sockets/sfdnsres.h"
 #include "core/hle/service/ssl/ssl_backend.h"
 #include "core/internal_network/network.h"
+#include "core/community/connection.h"
 #include "core/openpak/connection.h"
-#include "core/rustendo/connection.h"
 #include "core/internal_network/sockets.h"
 
 #ifdef YUZU_BUNDLED_OPENSSL
@@ -277,14 +277,16 @@ public:
                 }
             }
             SSL_set_verify(ssl, SSL_VERIFY_PEER, nullptr);
-        } else if (Settings::values.online_network.GetValue() ==
-                   Settings::OnlineNetwork::Rustendo) {
-            // Verified the same way: Rustendo's names against its CA, the rest against the system.
+        } else if (Community::Connection::Selected()) {
+            // Verified the same way: the network's names against its certificate, the rest against
+            // the system.
             servername = SSL_get_servername(ssl, TLSEXT_NAMETYPE_host_name);
-            if (!servername || Rustendo::Connection::Redirect(servername)) {
-                if (!TrustPinnedCa(Rustendo::Connection::CaPem())) {
+            if (!servername || Community::Connection::Redirect(servername)) {
+                if (!TrustPinnedCa(Community::Connection::CaPem())) {
                     return ResultInternalError;
                 }
+                // LinkSol's pin is its server certificate, not a root: trust it as it is.
+                X509_VERIFY_PARAM_set_flags(SSL_get0_param(ssl), X509_V_FLAG_PARTIAL_CHAIN);
             }
             SSL_set_verify(ssl, SSL_VERIFY_PEER, nullptr);
         } else {

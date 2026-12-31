@@ -33,6 +33,7 @@
 #include "common/string_util.h"
 #include "common/swap.h"
 #include "core/openpak/account.h"
+#include "core/linksol/account.h"
 #include "core/rustendo/account.h"
 #include "core/constants.h"
 #include "core/core.h"
@@ -347,6 +348,10 @@ std::vector<u8> GetIdTokenBytes(Core::System& system) {
     }
     if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::Rustendo) {
         const std::string token = Rustendo::Account::IdToken();
+        return std::vector<u8>(token.begin(), token.end());
+    }
+    if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::LinkSol) {
+        const std::string token = LinkSol::Account::IdToken();
         return std::vector<u8>(token.begin(), token.end());
     }
 
@@ -1403,6 +1408,11 @@ private:
         if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::Rustendo) {
             if (const u64 rustendo_id = Rustendo::Account::AccountId(); rustendo_id != 0) {
                 account_id = rustendo_id;
+            }
+        }
+        if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::LinkSol) {
+            if (const u64 linksol_id = LinkSol::Account::AccountId(); linksol_id != 0) {
+                account_id = linksol_id;
             }
         }
         // The PID is accepted as a bare identity by the online service, so never log its value.

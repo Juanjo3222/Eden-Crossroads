@@ -3,10 +3,12 @@
 // Request shapes as used by OpenJinx (KKiiya/OpenJinx, MIT).
 
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 
 #include <fmt/format.h>
 #include <nlohmann/json.hpp>
+#include <openssl/evp.h>
 #include <openssl/ssl.h>
 #include <openssl/x509_vfy.h>
 
@@ -99,7 +101,56 @@ std::string Text(const nlohmann::json& object, const char* key) {
     return it != object.end() && it->is_string() ? it->get<std::string>() : std::string{};
 }
 
+/// The `exp` claim of a JWT, or 0.
+long long Expiry(const std::string& jwt) {
+    const auto first = jwt.find('.');
+    const auto second = first == std::string::npos ? first : jwt.find('.', first + 1);
+    if (second == std::string::npos) {
+        return 0;
+    }
+    std::string body = jwt.substr(first + 1, second - first - 1);
+    for (char& c : body) {
+        c = c == '-' ? '+' : c == '_' ? '/' : c;
+    }
+    body.append((4 - body.size() % 4) % 4, '=');
+    std::string decoded(body.size(), '\0');
+    const int length = EVP_DecodeBlock(reinterpret_cast<unsigned char*>(decoded.data()),
+                                       reinterpret_cast<const unsigned char*>(body.data()),
+                                       static_cast<int>(body.size()));
+    if (length <= 0) {
+        return 0;
+    }
+    decoded.resize(static_cast<std::size_t>(length));
+    const auto claims = nlohmann::json::parse(decoded.c_str(), nullptr, false);
+    if (!claims.is_object()) {
+        return 0;
+    }
+    const auto exp = claims.find("exp");
+    return exp != claims.end() && exp->is_number() ? exp->get<long long>() : 0;
+}
+
 } // namespace
+
+const char* ServerHost() {
+    return ServerAddress;
+}
+
+const char* ServerCertificate() {
+    return PinnedCertificate;
+}
+
+std::string IdToken() {
+    const std::string token = Text(Load(), "id_token");
+    if (token.empty() || std::time(nullptr) >= Expiry(token)) {
+        LOG_WARNING(WebService, "[LinkSol] The sign-in has expired: sign in again");
+        return {};
+    }
+    return token;
+}
+
+std::uint64_t AccountId() {
+    return std::strtoull(Text(Load(), "account_id").c_str(), nullptr, 16);
+}
 
 bool SignedIn() {
     return !Text(Load(), "account_id").empty();

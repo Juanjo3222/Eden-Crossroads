@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -20,5 +21,15 @@ std::string SignIn(std::string_view username, std::string_view password);
 
 /// Forgets the sign-in on this computer.
 void SignOut();
+
+/// LinkSol's server, and the one certificate accepted from it.
+const char* ServerHost();
+const char* ServerCertificate();
+
+/// The id_token from the sign-in; empty once it has expired, as only a new sign-in renews it.
+std::string IdToken();
+
+/// The signed-in account's id; 0 when signed out.
+std::uint64_t AccountId();
 
 } // namespace LinkSol::Account

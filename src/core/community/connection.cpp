@@ -6,26 +6,40 @@
 #include <mutex>
 
 #include "common/logging.h"
+#include "common/settings.h"
+#include "core/community/connection.h"
+#include "core/linksol/account.h"
 #include "core/rustendo/account.h"
-#include "core/rustendo/connection.h"
 
-namespace Rustendo::Connection {
+namespace Community::Connection {
 namespace {
 
 std::mutex mutex;
-Account::NetworkConfig config;
+Rustendo::Account::NetworkConfig config;
 
 } // namespace
 
+bool Selected() {
+    const auto network = Settings::values.online_network.GetValue();
+    return network == Settings::OnlineNetwork::Rustendo ||
+           network == Settings::OnlineNetwork::LinkSol;
+}
+
 bool Run() {
-    auto fetched = Account::FetchNetworkConfig();
+    Rustendo::Account::NetworkConfig fetched;
+    if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::LinkSol) {
+        // No published settings: one server, and no second address for the NAT check.
+        fetched = {LinkSol::Account::ServerHost(), {}, LinkSol::Account::ServerCertificate()};
+    } else {
+        fetched = Rustendo::Account::FetchNetworkConfig();
+    }
     std::scoped_lock lock{mutex};
     if (fetched.server_host.empty() || fetched.ca_pem.empty()) {
-        LOG_WARNING(WebService, "[Rustendo] Not connected: sign in first, or it cannot be reached");
+        LOG_WARNING(WebService, "[Online] Not connected: sign in first, or the network cannot be reached");
         return false;
     }
     config = std::move(fetched);
-    LOG_INFO(WebService, "[Rustendo] Connected: server {}", config.server_host);
+    LOG_INFO(WebService, "[Online] Connected: server {}", config.server_host);
     return true;
 }
 
@@ -54,4 +68,4 @@ const std::string& CaPem() {
     return config.ca_pem;
 }
 
-} // namespace Rustendo::Connection
+} // namespace Community::Connection
