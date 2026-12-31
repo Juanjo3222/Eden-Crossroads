@@ -189,7 +189,7 @@ android {
             dimension = "version"
             isDefault = true
 
-            manifestPlaceholders += mapOf("appNameBase" to "Eden")
+            manifestPlaceholders += mapOf("appNameBase" to "Eden Crossroads")
             resValue("string", "app_name_suffixed", "Eden Crossroads")
 
             ndk {
@@ -199,7 +199,7 @@ android {
 
         create("genshinSpoof") {
             dimension = "version"
-            manifestPlaceholders += mapOf("appNameBase" to "Eden Optimized")
+            manifestPlaceholders += mapOf("appNameBase" to "Eden Crossroads Optimized")
             resValue("string", "app_name_suffixed", "Eden Crossroads Optimized")
             applicationId = "com.miHoYo.Yuanshen"
 
@@ -216,7 +216,7 @@ android {
 
         create("legacy") {
             dimension = "version"
-            manifestPlaceholders += mapOf("appNameBase" to "Eden Legacy")
+            manifestPlaceholders += mapOf("appNameBase" to "Eden Crossroads Legacy")
             resValue("string", "app_name_suffixed", "Eden Crossroads Legacy")
             applicationId = "dev.legacy.eden_emulator"
 
@@ -239,7 +239,7 @@ android {
 
         create("chromeOS") {
             dimension = "version"
-            manifestPlaceholders += mapOf("appNameBase" to "Eden ChromeOS")
+            manifestPlaceholders += mapOf("appNameBase" to "Eden Crossroads ChromeOS")
             resValue("string", "app_name_suffixed", "Eden Crossroads ChromeOS")
 
             ndk {
@@ -262,7 +262,7 @@ android {
     }
 
     productFlavors.all {
-        val currentName = manifestPlaceholders["appNameBase"] as? String ?: "Eden"
+        val currentName = manifestPlaceholders["appNameBase"] as? String ?: "Eden Crossroads"
         val suffix = if (isNightly) " Nightly" else ""
 
         // apply nightly suffix I/A
