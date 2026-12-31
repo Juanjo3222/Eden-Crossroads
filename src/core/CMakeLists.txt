@@ -1310,6 +1310,9 @@ target_sources(core PRIVATE
     openpak/network_profile.cpp
     openpak/platform.cpp)
 
+# Rustendo: account sign-in.
+target_sources(core PRIVATE rustendo/account.cpp)
+
 target_link_libraries(core PRIVATE OpenSSL::SSL OpenSSL::Crypto)
 
 add_executable(pseudo_device_id_tests EXCLUDE_FROM_ALL

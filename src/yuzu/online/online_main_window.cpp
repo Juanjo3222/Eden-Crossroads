@@ -61,6 +61,7 @@
 #include "core/hle/service/olsc/online_island.h"
 #include "core/loader/loader.h"
 #include "core/openpak/account.h"
+#include "core/rustendo/account.h"
 #include "frontend_common/play_time_manager.h"
 #include "qt_common/config/uisettings.h"
 #include "qt_common/qt_common.h"
@@ -298,9 +299,12 @@ void MainWindow::OnlineConnectMenu() {
     add_network(tr("&Off"), Settings::OnlineNetwork::Off);
     add_network(tr("&Pando"), Settings::OnlineNetwork::Pando);
     add_network(tr("Open&Pak (experimental)"), Settings::OnlineNetwork::OpenPak);
+    add_network(tr("&Rustendo (experimental)"), Settings::OnlineNetwork::Rustendo);
     network_menu->addSeparator();
     QAction* const openpak_sign_in = network_menu->addAction(tr("Sign In to OpenPak..."));
     QAction* const openpak_sign_out = network_menu->addAction(tr("Sign Out of OpenPak"));
+    QAction* const rustendo_sign_in = network_menu->addAction(tr("Sign In to Rustendo..."));
+    QAction* const rustendo_sign_out = network_menu->addAction(tr("Sign Out of Rustendo"));
     online_action_redirection = online_menu->addAction(tr("&Enable Online Play"));
     online_action_redirection->setCheckable(true);
     online_action_redirection->setToolTip(
@@ -331,7 +335,22 @@ void MainWindow::OnlineConnectMenu() {
         QStringLiteral("#OnlineAccountButton { padding: 1px 8px 1px 4px; border-radius: 6px; }"));
     statusBar()->addPermanentWidget(online_account_button);
     connect(online_account_button, &QToolButton::clicked, this,
-            [this, openpak_sign_in, openpak_sign_out] {
+            [this, openpak_sign_in, openpak_sign_out, rustendo_sign_in, rustendo_sign_out] {
+        if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::Rustendo) {
+            if (!Rustendo::Account::SignedIn()) {
+                rustendo_sign_in->setEnabled(true);
+                rustendo_sign_in->trigger();
+                return;
+            }
+            QMenu menu(this);
+            connect(menu.addAction(tr("Open rustendo.network")), &QAction::triggered, this, [] {
+                QDesktopServices::openUrl(QUrl(QStringLiteral("https://rustendo.network")));
+            });
+            rustendo_sign_out->setEnabled(true);
+            menu.addAction(rustendo_sign_out);
+            menu.exec(QCursor::pos());
+            return;
+        }
         if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::OpenPak) {
             if (!OpenPak::Account::SignedIn()) {
                 openpak_sign_in->setEnabled(true);
@@ -352,7 +371,8 @@ void MainWindow::OnlineConnectMenu() {
                                     : OnlineAccountDialog::kHomePage);
     });
 
-    const auto refresh_link_state = [this, network_group, openpak_sign_in, openpak_sign_out] {
+    const auto refresh_link_state = [this, network_group, openpak_sign_in, openpak_sign_out,
+                                     rustendo_sign_in, rustendo_sign_out] {
         const bool linked = Common::OnlineAccount::IsLinked();
         const bool pando = Settings::IsPandoSelected();
         for (QAction* const action : network_group->actions()) {
@@ -364,6 +384,11 @@ void MainWindow::OnlineConnectMenu() {
         const bool openpak_signed_in = OpenPak::Account::SignedIn();
         openpak_sign_in->setEnabled(openpak && !openpak_signed_in);
         openpak_sign_out->setEnabled(openpak && openpak_signed_in);
+        const bool rustendo = Settings::values.online_network.GetValue() ==
+                              Settings::OnlineNetwork::Rustendo;
+        const bool rustendo_signed_in = Rustendo::Account::SignedIn();
+        rustendo_sign_in->setEnabled(rustendo && !rustendo_signed_in);
+        rustendo_sign_out->setEnabled(rustendo && rustendo_signed_in);
         online_action_open_account->setEnabled(pando);
         online_action_redirection->setEnabled(pando);
         online_action_sign_in->setEnabled(pando && !linked);
@@ -433,6 +458,39 @@ void MainWindow::OnlineConnectMenu() {
     });
     connect(openpak_sign_out, &QAction::triggered, this, [refresh_link_state] {
         OpenPak::Account::SignOut();
+        refresh_link_state();
+    });
+    connect(rustendo_sign_in, &QAction::triggered, this, [this, refresh_link_state] {
+        QProgressDialog progress(tr("Finish signing in to Rustendo in your browser."),
+                                 tr("Cancel"), 0, 0, this);
+        progress.setWindowTitle(tr("Sign In to Rustendo"));
+        progress.setWindowModality(Qt::ApplicationModal);
+        progress.setMinimumDuration(0);
+        progress.setAutoReset(false);
+        progress.setAutoClose(false);
+        std::string error;
+        std::jthread worker([&progress, &error](std::stop_token stop) {
+            error = Rustendo::Account::SignIn(
+                [](const std::string& url) {
+                    QMetaObject::invokeMethod(qApp, [url = QString::fromStdString(url)] {
+                        QDesktopServices::openUrl(QUrl(url));
+                    });
+                },
+                stop);
+            QMetaObject::invokeMethod(&progress, &QDialog::accept, Qt::QueuedConnection);
+        });
+        progress.exec();
+        worker.request_stop();
+        worker.join();
+        if (error.empty()) {
+            QMessageBox::information(this, tr("Rustendo"), tr("Signed in."));
+        } else if (!progress.wasCanceled()) {
+            QMessageBox::warning(this, tr("Rustendo"), QString::fromStdString(error));
+        }
+        refresh_link_state();
+    });
+    connect(rustendo_sign_out, &QAction::triggered, this, [refresh_link_state] {
+        Rustendo::Account::SignOut();
         refresh_link_state();
     });
     connect(online_action_open_account, &QAction::triggered, this,
@@ -688,6 +746,19 @@ void MainWindow::OnlineUpdateAccountButton() {
                 });
             }}.detach();
         }
+        return;
+    }
+    if (network == Settings::OnlineNetwork::Rustendo) {
+        const bool signed_in = Rustendo::Account::SignedIn();
+        const QString display =
+            signed_in ? QString::fromStdString(Rustendo::Account::DisplayName()) : QString{};
+        online_account_button->setIcon(QIcon(OnlineUi::Avatar(QByteArray{}, display, 22, palette(),
+                                                              devicePixelRatioF())));
+        QString text = display.isEmpty() ? QStringLiteral("Rustendo") : display;
+        text.replace(QLatin1Char('&'), QStringLiteral("&&"));
+        online_account_button->setText(signed_in ? text : tr("Sign in to Rustendo"));
+        online_account_button->setToolTip(signed_in ? tr("Rustendo account")
+                                                    : tr("Sign in with your Rustendo account"));
         return;
     }
     const bool linked = Common::OnlineAccount::IsLinked();
