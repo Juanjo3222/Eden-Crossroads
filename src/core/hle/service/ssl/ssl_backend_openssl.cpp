@@ -10,16 +10,19 @@
 
 #include <openssl/bio.h>
 #include <openssl/err.h>
+#include <openssl/pem.h>
 #include <openssl/ssl.h>
 #include <openssl/x509.h>
 
 #include "common/fs/file.h"
 #include "common/hex_util.h"
+#include "common/settings.h"
 #include "common/string_util.h"
 
 #include "core/hle/service/sockets/sfdnsres.h"
 #include "core/hle/service/ssl/ssl_backend.h"
 #include "core/internal_network/network.h"
+#include "core/openpak/connection.h"
 #include "core/internal_network/sockets.h"
 
 #ifdef YUZU_BUNDLED_OPENSSL
@@ -263,9 +266,21 @@ public:
             SSL_set_alpn_protos(ssl, kHttp11Only, static_cast<unsigned int>(sizeof(kHttp11Only) - 1));
         }
 
-        // Bypassing verification for Online compatibility
-        SSL_set_verify(ssl, SSL_VERIFY_NONE, nullptr);
-        SSL_set_verify_result(ssl, X509_V_OK);
+        if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::OpenPak) {
+            // OpenPak connections are verified: its own names against the pinned CA on top of the
+            // system roots, everything else against the system roots alone.
+            servername = SSL_get_servername(ssl, TLSEXT_NAMETYPE_host_name);
+            if (!servername || OpenPak::Connection::IsRedirected(servername)) {
+                if (!TrustOpenPakCa()) {
+                    return ResultInternalError;
+                }
+            }
+            SSL_set_verify(ssl, SSL_VERIFY_PEER, nullptr);
+        } else {
+            // Bypassing verification for Online compatibility
+            SSL_set_verify(ssl, SSL_VERIFY_NONE, nullptr);
+            SSL_set_verify_result(ssl, X509_V_OK);
+        }
         const int ret = SSL_do_handshake(ssl);
 
         if (ret <= 0) {
@@ -277,6 +292,29 @@ public:
             }
         }
         return HandleReturn("SSL_do_handshake", 0, ret);
+    }
+
+    // Gives this connection a store with the system roots and OpenPak's pinned CA.
+    bool TrustOpenPakCa() {
+        const std::string& pem = OpenPak::Connection::CaPem();
+        BIO* const bio = BIO_new_mem_buf(pem.data(), static_cast<int>(pem.size()));
+        X509_STORE* const store = X509_STORE_new();
+        int added = 0;
+        if (bio && store) {
+            X509_STORE_set_default_paths(store);
+            while (X509* const cert = PEM_read_bio_X509(bio, nullptr, nullptr, nullptr)) {
+                added += X509_STORE_add_cert(store, cert);
+                X509_free(cert);
+            }
+            ERR_clear_error(); // reading past the last certificate leaves an error behind
+        }
+        BIO_free(bio);
+        if (added == 0 || !SSL_set0_verify_cert_store(ssl, store)) {
+            X509_STORE_free(store);
+            LOG_ERROR(Service_SSL, "[OpenPak] Could not load the OpenPak CA");
+            return false;
+        }
+        return true; // the SSL object owns the store now
     }
 
     Result Read(size_t* out_size, std::span<u8> data) override {

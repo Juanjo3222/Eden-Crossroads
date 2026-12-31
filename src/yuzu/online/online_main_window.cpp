@@ -292,8 +292,7 @@ void MainWindow::OnlineConnectMenu() {
     };
     add_network(tr("&Off"), Settings::OnlineNetwork::Off);
     add_network(tr("&Pando"), Settings::OnlineNetwork::Pando);
-    // Not connected yet.
-    add_network(tr("Open&Pak (coming soon)"), Settings::OnlineNetwork::OpenPak)->setEnabled(false);
+    add_network(tr("Open&Pak (experimental, no sign-in yet)"), Settings::OnlineNetwork::OpenPak);
     online_action_redirection = online_menu->addAction(tr("&Enable Online Play"));
     online_action_redirection->setCheckable(true);
     online_action_redirection->setToolTip(

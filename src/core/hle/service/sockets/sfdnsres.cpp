@@ -20,6 +20,7 @@
 #include "common/settings.h"
 #include "common/string_util.h"
 #include "common/swap.h"
+#include "core/openpak/connection.h"
 #include "core/core.h"
 #include "core/hle/kernel/svc/online_deadline_watch.h"
 #include "core/hle/service/ipc_helpers.h"
@@ -153,6 +154,15 @@ std::optional<Network::IPv4Address> GetOnlineServerAddress() {
 }
 
 static std::optional<std::string> GetOnlineRedirectIp(const std::string& host, u64 program_id) {
+    // OpenPak publishes its own names; none of the Pando per-title rules below apply to it.
+    if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::OpenPak) {
+        const auto name = OpenPak::Connection::Resolve(host);
+        if (name.kind == OpenPak::NetworkProfile::GuestNameKind::Redirect) {
+            LOG_INFO(Service, "[OpenPak] Redirecting '{}' -> '{}'", host, name.address);
+            return name.address;
+        }
+        return std::nullopt;
+    }
     if (!RedirectionOnlineActive()) {
         return std::nullopt;
     }
@@ -461,6 +471,10 @@ static const constexpr std::array blockedDomains = {
 };
 
 static bool IsBlockedHost(const std::string& host) {
+    if (Settings::values.online_network.GetValue() == Settings::OnlineNetwork::OpenPak &&
+        OpenPak::Connection::Resolve(host).kind == OpenPak::NetworkProfile::GuestNameKind::Blocked) {
+        return true;
+    }
     return std::any_of(
         blockedDomains.begin(), blockedDomains.end(),
         [&host](const std::string& domain) { return host.find(domain) != std::string::npos; });

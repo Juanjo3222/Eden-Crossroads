@@ -1302,6 +1302,13 @@ endif()
 
 target_sources(core PRIVATE hle/service/ssl/ssl_backend_openssl.cpp)
 
+# OpenPak: profile and CA, taken from OpenPak Harbor.
+target_sources(core PRIVATE
+    openpak/connection.cpp
+    openpak/network_ceiling.cpp
+    openpak/network_profile.cpp
+    openpak/platform.cpp)
+
 target_link_libraries(core PRIVATE OpenSSL::SSL OpenSSL::Crypto)
 
 add_executable(pseudo_device_id_tests EXCLUDE_FROM_ALL
