@@ -1,7 +1,5 @@
 <!--
 # SPDX-FileCopyrightText: Copyright 2025 Eden Emulator Project
-
-> **Discontinued (January 2027).** No more updates or support. What is already published stays available, as is.
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # SPDX-FileCopyrightText: 2018 yuzu Emulator Project
